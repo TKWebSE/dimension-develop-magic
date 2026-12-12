@@ -1,7 +1,7 @@
-# Dev Hub：Windows版 開発ハーネス仕様
+# Dimension Develop Magic：Windows版 開発ハーネス要件定義書
 
-対象リポジトリ：TKWebSEOrg/dev-hub
-まずこの仕様を docs/windows-orchestrator-spec.md に保存し、仕様書だけの下書きPRを main 向けに作ってください。今回は実装・試運転・マージはしません。既存のActions、試運転ブランチ、GitHubの権限、既存Issueは変更しないでください。
+対象リポジトリ：`TKWebSE/dimension-develop-magic`
+この文書は `docs/requirements.md` に置く。Dev Hub は共通の開発ルールを管理する別リポジトリで、このアプリの実装先ではない。
 
 ## 何を作るか
 Symphony風の仕組みを内製した、自宅Windows PC用のデスクトップアプリ。GitHub ActionsやセルフホストランナーをAIの起動に使わない。WindowsアプリがGitHub Projectsのステータスを定期的に読み、工程に応じてローカルのCodex CLIまたはClaude Codeを起動する。
