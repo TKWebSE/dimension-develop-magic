@@ -3,6 +3,7 @@
 今は「見本データ」を返す。実際の監視・実行(core と integrations をつなぐ処理)は別の Issue で
 実装し、provider を差し替えるだけで画面が動くようにしてある。
 """
+import webbrowser
 from typing import Callable, Protocol
 
 from dimension_magic.core.crystal import crystal_state, item_kind
@@ -15,6 +16,7 @@ class Controller(Protocol):
 
     def start(self) -> None: ...
     def stop(self) -> None: ...
+    def stop_running(self) -> bool: ...
 
 
 def demo_snapshot() -> Snapshot:
@@ -35,9 +37,11 @@ def demo_snapshot() -> Snapshot:
 class Api:
     """pywebview が JavaScript へ公開する。公開メソッドは get_state と set_monitor だけ。"""
 
-    def __init__(self, provider: Callable[[], Snapshot] = demo_snapshot, controller: Controller | None = None):
+    def __init__(self, provider: Callable[[], Snapshot] = demo_snapshot, controller: Controller | None = None,
+                 opener: Callable[[str], object] = webbrowser.open):
         self._provider = provider     # アンダースコア始まりは公開されない
         self._controller = controller  # None なら見本表示のみ(監視しない)
+        self._opener = opener          # 既定のブラウザで開く(テストでは差し替える)
         self._on = False              # 初期状態は監視OFF(docs/requirements.md)
 
     def get_state(self) -> dict:
@@ -52,10 +56,15 @@ class Api:
                 {"number": i.number, "title": i.title,
                  "status": i.status.value if i.status else "未設定",
                  "kind": item_kind(i.status, i.error), "who": i.who,
-                 "seconds": i.seconds, "note": i.note}
+                 "seconds": i.seconds, "note": i.note, "url": i.url, "pr_url": i.pr_url}
                 for i in snap.items
             ],
             "log": snap.log,
+            "checked_at": snap.checked_at,
+            "interval": snap.interval,
+            "conn_error": snap.conn_error,
+            "connected": not snap.conn_error and snap.checked_at > 0,
+            "can_stop": snap.can_stop,
         }
 
     def set_monitor(self, on: bool) -> dict:
@@ -64,3 +73,16 @@ class Api:
         if self._controller:
             self._controller.start() if self._on else self._controller.stop()
         return self.get_state()
+
+    def stop_running(self) -> dict:
+        """実行中の AI を止める。止められたら True の意味で、最新の状態を返す。"""
+        if self._controller:
+            self._controller.stop_running()
+        return self.get_state()
+
+    def open_link(self, url: str) -> bool:
+        """Issue や PR を既定のブラウザで開く。github.com の https だけ許可する(任意の URL は開かない)。"""
+        if not isinstance(url, str) or not url.startswith("https://github.com/"):
+            return False
+        self._opener(url)
+        return True

@@ -49,4 +49,31 @@ def test_error_item_turns_crystal_red():
 
 def test_private_provider_is_not_public():
     # pywebview は公開メソッド・属性を JS へ出す。内部の provider は出さない名前であること
-    assert [n for n in dir(Api) if not n.startswith("_")] == ["get_state", "set_monitor"]
+    assert [n for n in dir(Api) if not n.startswith("_")] == ["get_state", "open_link", "set_monitor", "stop_running"]
+
+
+def test_open_link_allows_only_github_https():
+    opened = []
+    api = Api(opener=opened.append)
+    assert api.open_link("https://github.com/o/r/pull/1") and opened == ["https://github.com/o/r/pull/1"]
+    for bad in ("http://github.com/x", "https://evil.example/https://github.com/", "file:///etc/passwd", None, 5):
+        assert api.open_link(bad) is False
+    assert len(opened) == 1
+
+
+def test_state_has_connection_and_stop_info():
+    snap = Snapshot([], checked_at=100.0, interval=30, conn_error="", can_stop=True)
+    s = Api(lambda: snap).get_state()
+    assert s["connected"] and s["can_stop"] and s["interval"] == 30 and s["checked_at"] == 100.0
+    bad = Api(lambda: Snapshot([], checked_at=0, conn_error="接続できません")).get_state()
+    assert bad["connected"] is False and bad["conn_error"]
+
+
+def test_stop_running_calls_controller():
+    class C:
+        stopped = 0
+        def start(self): pass
+        def stop(self): pass
+        def stop_running(self): C.stopped += 1; return True
+    Api(controller=C()).stop_running()
+    assert C.stopped == 1

@@ -20,3 +20,9 @@ class GitHubTracker:
 
     def post_comment(self, task: Task, key: str, body: str) -> bool:
         return self._c.post_comment(task, key, body)
+
+    def pr_state(self, pr_url: str) -> str:
+        return self._c.pr_state(pr_url)
+
+    def mark_pr_ready(self, pr_url: str) -> None:
+        self._c.mark_pr_ready(pr_url)

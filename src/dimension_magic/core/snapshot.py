@@ -15,6 +15,8 @@ class ViewItem:
     seconds: int = 0
     error: bool = False
     note: str = ""
+    url: str = ""       # Issue の URL
+    pr_url: str = ""    # PR の URL(まだ無ければ空)
 
 
 @dataclass(frozen=True)
@@ -24,3 +26,7 @@ class Snapshot:
     items: list[ViewItem] = field(default_factory=list)
     log: list[str] = field(default_factory=list)
     demo: bool = False
+    checked_at: float = 0.0   # 最後に Project を確認できた時刻(epoch 秒)。0 なら未確認
+    interval: float = 30.0    # 確認の間隔(秒)
+    conn_error: str = ""     # GitHub に接続できないときの理由(伏せ字済み)。空なら正常
+    can_stop: bool = False    # 実行中の AI があり、停止できるか

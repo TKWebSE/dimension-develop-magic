@@ -120,6 +120,16 @@ class GitHubClient:
         return True
 
 
+    def pr_state(self, pr_url: str) -> str:
+        """PR の状態を返す: open / merged / closed。"""
+        data = json.loads(self._run(["gh", "pr", "view", pr_url, "--json", "state"]))
+        return {"MERGED": "merged", "CLOSED": "closed"}.get(str(data.get("state", "")).upper(), "open")
+
+    def mark_pr_ready(self, pr_url: str) -> None:
+        """下書き PR をレビュー可能にする(マージはしない)。"""
+        self._run(["gh", "pr", "ready", pr_url])
+
+
 def _to_status(name: str | None) -> Status | None:
     """GitHub 上の名前を Status に変換する。未設定・未知の名前は None。"""
     try:

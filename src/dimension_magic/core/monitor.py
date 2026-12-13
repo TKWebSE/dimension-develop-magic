@@ -31,6 +31,10 @@ class Monitor:
         """新規の起動を止める。実行中の作業は終わるまで続く。"""
         self._stop.set()
 
+    def stop_running(self) -> bool:
+        """実行中の AI を止める(監視の ON/OFF とは別の操作)。"""
+        return self._o.stop_running()
+
     def _loop(self) -> None:
         try:
             self._o.recover()

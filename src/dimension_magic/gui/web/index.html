@@ -21,6 +21,12 @@ h1{margin:0;flex:1 1 100%;text-align:center;font-size:34px;letter-spacing:.24em;
 h1 small{display:block;font-size:12px;letter-spacing:.8em;color:var(--mute);-webkit-text-fill-color:var(--mute)}
 h2{margin:0 0 12px;font-size:17px;letter-spacing:.14em;color:#E9D5A1;font-weight:600}
 button{font:inherit;cursor:pointer}
+#stop{height:48px;padding:0 20px;border:1px solid #F0364F;border-radius:2px;background:#B3001B26;color:#FFD9DE;letter-spacing:.1em}
+#stop[hidden]{display:none}
+.meta{width:100%;text-align:center;color:var(--mute);font-size:13px;display:flex;gap:18px;justify-content:center;flex-wrap:wrap}
+.meta .ng{color:#F0364F;font-weight:700}.meta .ok{color:#34D399}
+.links{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
+.links button{padding:6px 14px;border:1px solid var(--gold);border-radius:3px;background:transparent;color:#F5EBD0;letter-spacing:.06em}
 #toggle{height:48px;padding:0 24px;border:1px solid var(--c);border-radius:2px;background:transparent;color:#F5EBD0;
         letter-spacing:.12em;box-shadow:0 0 18px -6px var(--c)}
 .demo{color:var(--mute);font-size:12px}
@@ -88,6 +94,8 @@ body[data-crystal=off] .halo{opacity:.08}body[data-crystal=off] .floor{opacity:.
     <h1>DIMENSION DEVELOP MAGIC<small>✦ 異次元を作り出す魔術 ✦</small></h1>
     <span id="conn" class="demo"></span>
     <button id="toggle" type="button">⏻ 監視 OFF</button>
+    <button id="stop" type="button" hidden>■ 実行を停止</button>
+    <div class="meta" id="meta"></div>
   </header>
   <main>
     <section class="card"><h2>Issue</h2><div id="list"></div></section>
@@ -147,13 +155,28 @@ function track(i, withNames) {
   if (withNames) t.append(el("b", "", n === 4 ? "すべて完了" : `${STEPS[n]}の段階`));
   return t;
 }
-let state = null, selected = null;
+let state = null, selected = null, stateAt = Date.now();
 const api = () => window.pywebview && window.pywebview.api;
 const mmss = s => `${Math.floor(s / 60)}分${String(s % 60).padStart(2, "0")}秒`;
 // 外部由来の文字列(Issue のタイトル等)は textContent だけで表示する(HTML として解釈しない)
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
+// 上の接続状態・最終確認・次の確認までの秒数。1 秒ごとに更新する
+function renderMeta() {
+  const m = document.getElementById("meta"); m.replaceChildren();
+  if (state.demo) return;
+  if (state.conn_error) { m.append(el("span", "ng", "🔴 GitHub に接続できません"), el("span", "", state.conn_error)); return; }
+  if (!state.connected) { m.append(el("span", "", "⚪ GitHub 未確認(監視を ON にすると確認します)")); return; }
+  const at = new Date(state.checked_at * 1000), pad = n => String(n).padStart(2, "0");
+  m.append(el("span", "ok", "🟢 GitHub 接続中"), el("span", "", `🕐 最終確認 ${pad(at.getHours())}:${pad(at.getMinutes())}:${pad(at.getSeconds())}`));
+  if (state.on) {
+    const left = Math.max(0, Math.ceil(state.checked_at + state.interval - Date.now() / 1000));
+    m.append(el("span", "", `⏳ 次の確認まで ${left} 秒`));
+  }
+}
 function render() {
   document.body.dataset.crystal = state.crystal;
+  document.getElementById("stop").hidden = !state.can_stop;
+  renderMeta();
   document.getElementById("toggle").textContent = state.on ? "⏻ 監視 ON" : "⏻ 監視 OFF";
   document.getElementById("conn").textContent = state.demo ? "※ 見本データ(実際の監視はまだ動きません)" : "";
   const list = document.getElementById("list"); list.replaceChildren();
@@ -175,6 +198,15 @@ function render() {
     d.append(el("div", "head k-" + cur.kind, HEAD[cur.kind] || ""), el("h2", "", `#${cur.number} ${cur.title}`), top, st,
              el("div", "", `⏱ 実行時間 ${mmss(cur.seconds)}` + (cur.who ? `　担当 ${cur.who}` : "")));
     if (cur.note) d.append(el("div", "note", cur.note));
+    // Issue / PR を既定のブラウザで開く(github.com の https だけ。Python 側でも確認する)
+    const links = el("div", "links");
+    for (const [label, url] of [["📄 Issue を開く", cur.url], ["🔀 PR を開く", cur.pr_url]]) {
+      if (!url) continue;
+      const b = el("button", "", label); b.type = "button";
+      b.onclick = () => api() && api().open_link(url);
+      links.append(b);
+    }
+    if (links.children.length) d.append(links);
   }
   else d.append(el("h2", "", "Issue はありません"), el("div", "", "次の確認を待っています。"));
   const log = document.getElementById("log"); log.replaceChildren(el("span", "", "ログ　"));
@@ -185,7 +217,12 @@ document.getElementById("toggle").onclick = async () => {
   state = api() ? await api().set_monitor(!state.on) : {...state, on: !state.on, crystal: state.on ? "off" : "wait"};
   render();
 };
+document.getElementById("stop").onclick = async () => {
+  if (!api() || !confirm("実行中の AI を止めます。よろしいですか?(止めた Issue は Blocked になります)")) return;
+  state = await api().stop_running(); render();
+};
 window.addEventListener("pywebviewready", load);
+setInterval(() => state && renderMeta(), 1000);
 load(); setInterval(load, 3000);
 </script>
 </body>
