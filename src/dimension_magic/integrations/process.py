@@ -70,14 +70,36 @@ def resolve_command(command: tuple[str, ...]) -> list[str]:
     「WinError 2: 指定されたファイルが見つかりません」になる。shutil.which は PATHEXT(.cmd など)も見るので、
     見つけた場所を渡せば起動できる。見つからなければ、何が無いのかが分かる OSError にする。
     """
-    found = shutil.which(command[0])
+    found = shutil.which(command[0]) or _known_location(command[0])
     if found is None:
         raise FileNotFoundError(f"コマンド「{command[0]}」が見つかりません。インストールとログイン、PATH を確認してください")
     return [found, *command[1:]]
 
 
+def _known_location(name: str) -> str | None:
+    """PATH に無いときの、よくあるインストール先。
+
+    アプリをエクスプローラーから起動すると、後から追加した PATH が反映されていないことがある
+    (ターミナルでは動くのに、アプリからは見つからない)。その場合に備えて、既定の場所も探す。
+    """
+    local = os.environ.get("LOCALAPPDATA", "")
+    roaming = os.environ.get("APPDATA", "")
+    home = str(Path.home())
+    candidates = {
+        "codex": [(local, "Programs", "OpenAI", "Codex", "bin", "codex.exe"), (roaming, "npm", "codex.cmd")],
+        "claude": [(home, ".local", "bin", "claude.exe"), (roaming, "npm", "claude.cmd"), (local, "Programs", "claude", "claude.exe")],
+    }.get(name, [])
+    for parts in candidates:
+        if parts[0] and (f := Path(*parts)).is_file():
+            return str(f)
+    return None
+
+
 def launch_process(command: tuple[str, ...], prompt: str, cwd: Path, timeout_seconds: int) -> ProcessJob:
     """起動する。起動できなければ OSError を投げる(呼び出し側で起動失敗として扱う)。"""
+    if not Path(cwd).is_dir():
+        # Windows では作業フォルダが無いときも「WinError 2」になり、コマンドが無いのと区別できないため、先に確かめる
+        raise FileNotFoundError("作業フォルダが見つかりません")
     proc = subprocess.Popen(
         resolve_command(command), stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, cwd=cwd,
         text=True, encoding="utf-8", errors="replace",
