@@ -113,6 +113,30 @@ def test_monitor_check_now_wakes_the_wait():
     m.stop()
 
 
+def test_monitor_skips_ticks_while_saturated():
+    """3 工程とも作業中のあいだは確認しない。作業が終わって起こされたら、確認を再開する。"""
+    ticks = []
+    state = {"full": True}
+
+    class O:
+        def recover(self): pass
+        def tick(self): ticks.append(1)
+        def saturated(self): return state["full"]
+        def next_wait(self): return 0.01
+        def log(self, m): pass
+
+    o = O()
+    m = Monitor(o, interval=0.01)
+    m.start()
+    time.sleep(0.2)
+    assert ticks == []                      # 埋まっているので確認しない
+    state["full"] = False
+    o.on_finish()                           # 作業が終わった合図
+    time.sleep(0.2)
+    assert ticks
+    m.stop()
+
+
 def test_launch_codex_job_wait_and_kill(tmp_path: Path):
     job = launch_codex("hi", tmp_path, 10, (sys.executable, "-c", "import sys; print(sys.stdin.read())"))
     assert job.wait().kind == "ok"

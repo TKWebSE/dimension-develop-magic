@@ -60,6 +60,7 @@ class Orchestrator:
         self._busy: set[str] = set()           # 作業中の Issue(同じ Issue の二重起動を防ぐ)
         self._stage_of_busy: dict[str, Stage] = {}   # 作業中の Issue がいる工程(工程ごとに 1 件に絞る)
         self._workers: list[threading.Thread] = []
+        self.on_finish: Callable[[], None] | None = None   # 作業が 1 件終わったら呼ぶ(監視がすぐ次を確認するため)
         self._tasks: list[Task] = []
         self._log: deque[str] = deque(maxlen=50)
 
@@ -115,6 +116,10 @@ class Orchestrator:
         for _, job in running:
             job.kill()
         return bool(running)
+
+    def saturated(self) -> bool:
+        """3 つの工程がすべて作業中か。そうなら、確認しても新しく始められないので、確認を省ける。"""
+        return self._parallel and len(set(self._stage_of_busy.values())) >= len(Stage)
 
     def next_wait(self) -> float:
         """次の確認までの秒数。待ち・実行中の作業があれば通常の間隔、何も無ければ長めにあける。
@@ -213,6 +218,8 @@ class Orchestrator:
             with self._lock:
                 self._busy.discard(task.key)
                 self._stage_of_busy.pop(task.key, None)
+            if self.on_finish:
+                self.on_finish()
 
     def join(self, timeout: float | None = None) -> None:
         """作業スレッドの完了を待つ(テストと終了処理用)。"""

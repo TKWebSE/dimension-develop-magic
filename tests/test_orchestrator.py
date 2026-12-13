@@ -398,3 +398,22 @@ def test_returning_from_blocked_clears_red_and_retries_immediately():
     o._load()                                                            # AI を起動する前でも、読み直しただけで消える
     after = st.get("o/r#1")
     assert (after.retries, after.blocked, after.error, after.note) == (0, False, False, "")
+
+
+def test_parallel_saturated_when_all_stages_busy_and_wakes_on_finish():
+    import threading
+    gate = threading.Event()
+    o, tr, ag = _parallel([task(1, Status.READY_IMPLEMENT), task(2, Status.READY_TEST), task(3, Status.READY_REVIEW)],
+                          gate, [ok(), ok(result_block()), ok(result_block())])
+    finished = []
+    o.on_finish = lambda: finished.append(1)
+    assert o.saturated() is False
+    o.tick()
+    for _ in range(100):
+        if len(ag.stages) == 3:
+            break
+        threading.Event().wait(0.02)
+    assert o.saturated() is True            # 3 工程とも作業中なら、確認を省ける
+    gate.set()
+    o.join()
+    assert o.saturated() is False and len(finished) == 3
