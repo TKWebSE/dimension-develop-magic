@@ -13,6 +13,10 @@ from .config import Config
 _REPO = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
 _OWNER = re.compile(r"^[A-Za-z0-9-]+$")
 MIN_INTERVAL, MAX_INTERVAL = 10, 3600
+# 選べる AI と工程(integrations/registry.py の FACTORIES と同じ。テストで一致を確認する)
+AI_CHOICES = ("codex", "claude")
+STAGES = ("implement", "test", "review")
+DEFAULT_AGENTS = {s: "codex" for s in STAGES}
 
 
 class SettingsError(ValueError):
@@ -42,8 +46,11 @@ def validate(data: dict) -> dict:
     bad = [r for r in repos if not _REPO.match(r)]
     if bad:
         raise SettingsError(f"リポジトリは「オーナー/名前」の形で入れてください: {bad[0]}")
+    agents = {**DEFAULT_AGENTS, **(data.get("agents") or {})}
+    if set(agents) != set(STAGES) or any(a not in AI_CHOICES for a in agents.values()):
+        raise SettingsError("使う AI は、実装・テスト・レビューそれぞれ codex か claude を選んでください。")
     return {"owner": owner, "project_number": number, "interval_seconds": interval,
-            "repos": sorted(set(repos)), "notify": bool(data.get("notify", True))}
+            "repos": sorted(set(repos)), "notify": bool(data.get("notify", True)), "agents": agents}
 
 
 @dataclass
@@ -60,13 +67,14 @@ class SettingsStore:
         except (OSError, ValueError):
             return base
         return replace(base, owner=v["owner"], project_number=v["project_number"], repos=tuple(v["repos"]),
-                       interval_seconds=float(v["interval_seconds"]), notify=v["notify"])
+                       interval_seconds=float(v["interval_seconds"]), notify=v["notify"],
+                       agents=v["agents"])
 
     def current(self) -> dict:
         """画面に出す現在の設定。"""
         c = self.load()
         return {"owner": c.owner, "project_number": c.project_number, "repos": list(c.repos),
-                "interval_seconds": int(c.interval_seconds), "notify": c.notify}
+                "interval_seconds": int(c.interval_seconds), "notify": c.notify, "agents": dict(c.agents)}
 
     def save(self, data: dict) -> dict:
         """検証して保存する。壊れないよう置き換えで書く。"""

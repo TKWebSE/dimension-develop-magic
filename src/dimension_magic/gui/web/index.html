@@ -29,6 +29,8 @@ dialog label{display:block;margin:14px 0 5px;color:#E9D5A1;font-size:13px;letter
 dialog label.chkline{display:flex;gap:8px;align-items:center}
 dialog input[type=text],dialog input[type=number],dialog textarea{width:100%;padding:8px 10px;background:#08070B;color:var(--ink);border:1px solid #D4AF6A55;border-radius:3px;font:inherit}
 dialog .hint{color:var(--mute);font-size:12px}.chk{margin:10px 0;display:grid;gap:4px;font-size:13px}.chk .ng{color:#F0364F}.chk .ok{color:#34D399}.chk .skip{color:var(--mute)}
+.ai-grid{display:grid;grid-template-columns:auto 1fr;gap:8px 14px;align-items:center}
+dialog select{padding:7px 10px;background:#08070B;color:var(--ink);border:1px solid #D4AF6A55;border-radius:3px;font:inherit}
 .dlg-msg{min-height:22px;margin-top:10px;font-weight:700}
 dialog .act{display:flex;gap:10px;justify-content:flex-end;margin-top:16px;flex-wrap:wrap}
 #stop[hidden]{display:none}
@@ -156,6 +158,13 @@ body[data-crystal=off] .halo{opacity:.08}body[data-crystal=off] .floor{opacity:.
   <label for="s-num">Project の番号</label><input id="s-num" type="number" min="1">
   <label for="s-repos">許可するリポジトリ(1 行に 1 つ。例: オーナー/名前)</label><textarea id="s-repos" rows="3"></textarea>
   <label for="s-int">確認の間隔(秒。10〜3600)</label><input id="s-int" type="number" min="10" max="3600">
+  <label>使う AI(工程ごと)</label>
+  <div class="ai-grid">
+    <span>実装</span><select id="s-ai-implement"></select>
+    <span>テスト</span><select id="s-ai-test"></select>
+    <span>レビュー</span><select id="s-ai-review"></select>
+  </div>
+  <p class="hint">Codex と Claude Code を、工程ごとに選べます。環境変数 DM_AGENTS を指定している場合は、そちらが優先されます。</p>
   <label class="chkline"><input id="s-notify" type="checkbox"><span class="ic" data-i="bell"></span> Windows 通知を出す(OFF でも人間待ちは画面に残ります)</label>
   <p class="hint">保存した設定は、アプリを再起動すると反映されます。</p>
   <div class="chk" id="chk"></div>
@@ -317,6 +326,11 @@ $("gear").onclick = async () => {
   const s = await api().get_settings();
   $("s-owner").value = s.owner || ""; $("s-num").value = s.project_number || "";
   $("s-repos").value = (s.repos || []).join("\n"); $("s-int").value = s.interval_seconds || 30;
+  for (const st of ["implement", "test", "review"]) {
+    const sel = $("s-ai-" + st); sel.replaceChildren();
+    for (const [v, name] of [["codex", "Codex"], ["claude", "Claude Code"]]) { const o = el("option", "", name); o.value = v; sel.append(o); }
+    sel.value = (s.agents || {})[st] || "codex";
+  }
   $("s-notify").checked = s.notify !== false; $("s-msg").textContent = ""; $("dlg").showModal();
 };
 $("s-check").onclick = async () => {
@@ -327,7 +341,8 @@ $("s-check").onclick = async () => {
 $("s-cancel").onclick = () => $("dlg").close();
 $("s-save").onclick = async () => {
   const r = await api().save_settings({owner: $("s-owner").value, project_number: $("s-num").value,
-    repos: $("s-repos").value, interval_seconds: $("s-int").value, notify: $("s-notify").checked});
+    repos: $("s-repos").value, interval_seconds: $("s-int").value, notify: $("s-notify").checked,
+    agents: {implement: $("s-ai-implement").value, test: $("s-ai-test").value, review: $("s-ai-review").value}});
   const m = $("s-msg"); m.textContent = r.ok ? "保存しました。再起動すると反映されます。" : r.error;
   m.style.color = r.ok ? "#34D399" : "#F0364F";
 };

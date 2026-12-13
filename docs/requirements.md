@@ -94,7 +94,8 @@ commit: 対象コミット
 
 ## AIの呼び分け
 - 実装・テスト・レビューの各工程に、使うAI（`codex` / `claude`）を割り当てる。既定は全工程 `codex`
-- 変えるときは環境変数 `DM_AGENTS` に、例: `implement=codex,test=claude,review=claude` と指定する（書いた工程だけ上書き）
+- 設定画面（⚙）で、実装・テスト・レビューごとに Codex / Claude Code を選べる（settings.json に保存、再起動後に反映）
+- 環境変数 `DM_AGENTS` を指定した場合は設定より優先する。変えるときは `DM_AGENTS` に、例: `implement=codex,test=claude,review=claude` と指定する（書いた工程だけ上書き）
 - 割り当てのない工程や知らないAI名は、起動失敗として扱う。別のAIへ勝手に切り替えない
 - Claude Code は実装だけ編集を許可し、テスト・レビューは読み取り専用（plan）。許可の妥当さは運用して調整する
 - 新しいAIを足すときは `integrations` に置き、`core` は変えない
