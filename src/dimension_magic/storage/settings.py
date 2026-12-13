@@ -1,0 +1,78 @@
+"""画面から変えられる設定(Project・許可リポジトリ・確認間隔・Windows 通知)。settings.json に保存する。
+
+画面から来る値は信用せず、ここで検証する。保存した設定は、アプリを再起動したときに反映する。
+"""
+import json
+import os
+import re
+from dataclasses import dataclass, replace
+from pathlib import Path
+
+from .config import Config
+
+_REPO = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
+_OWNER = re.compile(r"^[A-Za-z0-9-]+$")
+MIN_INTERVAL, MAX_INTERVAL = 10, 3600
+
+
+class SettingsError(ValueError):
+    """設定の値が正しくない。メッセージは画面にそのまま出せる日本語。"""
+
+
+def validate(data: dict) -> dict:
+    """画面から来た辞書を検証し、保存できる形にそろえる。"""
+    try:
+        owner = str(data["owner"]).strip()
+        number = int(data["project_number"])
+        interval = int(data["interval_seconds"])
+    except (KeyError, TypeError, ValueError):
+        raise SettingsError("入力が正しくありません。") from None
+    repos = data.get("repos", [])
+    if isinstance(repos, str):
+        repos = repos.replace(",", "\n").splitlines()
+    repos = [str(r).strip() for r in repos if str(r).strip()]
+    if not _OWNER.match(owner):
+        raise SettingsError("オーナー名は英数字とハイフンだけにしてください。")
+    if number < 1:
+        raise SettingsError("Project の番号は 1 以上にしてください。")
+    if not MIN_INTERVAL <= interval <= MAX_INTERVAL:
+        raise SettingsError(f"確認の間隔は {MIN_INTERVAL}〜{MAX_INTERVAL} 秒にしてください。")
+    if not repos:
+        raise SettingsError("許可するリポジトリを 1 つ以上入れてください。")
+    bad = [r for r in repos if not _REPO.match(r)]
+    if bad:
+        raise SettingsError(f"リポジトリは「オーナー/名前」の形で入れてください: {bad[0]}")
+    return {"owner": owner, "project_number": number, "interval_seconds": interval,
+            "repos": sorted(set(repos)), "notify": bool(data.get("notify", True))}
+
+
+@dataclass
+class SettingsStore:
+    """設定の読み書き。壊れていたら既定値に戻す。"""
+
+    path: Path
+
+    def load(self) -> Config:
+        """保存された設定を反映した Config を返す。無い・壊れているときは既定値。"""
+        base = Config()
+        try:
+            v = validate(json.loads(self.path.read_text(encoding="utf-8")))
+        except (OSError, ValueError):
+            return base
+        return replace(base, owner=v["owner"], project_number=v["project_number"], repos=tuple(v["repos"]),
+                       interval_seconds=float(v["interval_seconds"]), notify=v["notify"])
+
+    def current(self) -> dict:
+        """画面に出す現在の設定。"""
+        c = self.load()
+        return {"owner": c.owner, "project_number": c.project_number, "repos": list(c.repos),
+                "interval_seconds": int(c.interval_seconds), "notify": c.notify}
+
+    def save(self, data: dict) -> dict:
+        """検証して保存する。壊れないよう置き換えで書く。"""
+        v = validate(data)
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = self.path.with_suffix(".tmp")
+        tmp.write_text(json.dumps(v, ensure_ascii=False, indent=2), encoding="utf-8")
+        os.replace(tmp, self.path)
+        return self.current()

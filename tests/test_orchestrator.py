@@ -27,6 +27,14 @@ class FakeTracker:
         self.tasks[task.number] = Task(**{**task.__dict__, "status": status})
 
     pr = "open"
+    notes = ()
+    prompts_seen = None
+
+    def handoff(self, task):
+        if self.notes is None:
+            raise RuntimeError("読めない")
+        return list(self.notes)
+
     ready_marked = 0
 
     def pr_state(self, url):
@@ -261,3 +269,14 @@ def test_connection_state_is_reported():
     except RuntimeError:
         pass
     assert "オフライン" in o.snapshot().conn_error
+
+
+def test_handoff_is_put_in_prompt_and_failure_does_not_stop():
+    o, tr, ws, ag, nt, st = make([task(status=Status.READY_TEST)], [ok(result_block("fail"))])
+    tr.notes = ["実装コメント: ○○を追加"]
+    o.tick()
+    assert "前の工程からの引き継ぎ" in ag.prompts[0] and "○○を追加" in ag.prompts[0]
+    o2, tr2, ws2, ag2, *_ = make([task(status=Status.READY_TEST)], [ok(result_block("fail"))])
+    tr2.notes = None            # 引き継ぎが読めない
+    o2.tick()
+    assert len(ag2.prompts) == 1 and "引き継ぎ" not in ag2.prompts[0]

@@ -21,6 +21,9 @@ class GitHubTracker:
     def post_comment(self, task: Task, key: str, body: str) -> bool:
         return self._c.post_comment(task, key, body)
 
+    def handoff(self, task: Task) -> list[str]:
+        return self._c.handoff(task)
+
     def pr_state(self, pr_url: str) -> str:
         return self._c.pr_state(pr_url)
 

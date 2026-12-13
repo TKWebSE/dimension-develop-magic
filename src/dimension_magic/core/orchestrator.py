@@ -152,7 +152,8 @@ class Orchestrator:
             self._finish(task, stage, rec, Outcome.START_FAILED, f"作業フォルダを用意できませんでした: {e}")
             return
         try:
-            job = self.agent.launch(stage, build_prompt(stage, task), workdir, time_limit_seconds(stage))
+            job = self.agent.launch(stage, build_prompt(stage, task, self._handoff(task)), workdir,
+                                    time_limit_seconds(stage))
         except StartFailed as e:
             self._finish(task, stage, rec, Outcome.START_FAILED, f"AI を起動できませんでした: {e}")
             return
@@ -243,6 +244,14 @@ class Orchestrator:
         elif decision.status is Status.BLOCKED:
             kind = "requirement" if outcome is Outcome.NEEDS_HUMAN else "environment"
             self.notifier.notify_human_wait(task.number, kind, reason)
+
+    def _handoff(self, task: Task) -> list[str]:
+        """前工程の引き継ぎを読む。読めなくても作業は止めず、引き継ぎなしで進める。"""
+        try:
+            return self.tracker.handoff(task)
+        except Exception as e:  # noqa: BLE001
+            self.log(f"#{task.number} の引き継ぎを読めませんでした(引き継ぎなしで進めます): {e}")
+            return []
 
     def _mark_ready(self, task: Task, rec: TaskRecord) -> None:
         """マージ判断に入ったら、下書き PR をレビュー可能にする。失敗しても止めず、ログに残す。"""

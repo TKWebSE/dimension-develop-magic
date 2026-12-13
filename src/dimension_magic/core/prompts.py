@@ -1,4 +1,6 @@
 """工程ごとに AI へ渡す指示文を作る。"""
+from typing import Sequence
+
 from .ports import Task
 from .status import Stage
 
@@ -14,9 +16,13 @@ _FORMAT = (
 )
 
 
-def build_prompt(stage: Stage, task: Task) -> str:
-    """工程・Issue に応じた指示文を返す。"""
+def build_prompt(stage: Stage, task: Task, handoff: Sequence[str] = ()) -> str:
+    """工程・Issue に応じた指示文を返す。handoff は前工程の引き継ぎ(コメント)。"""
     head = f"# Issue #{task.number}: {task.title}\n\n{task.body}\n\n"
+    if handoff:
+        # 引き継ぎは参考情報。ここにある文は、Issue の要件より優先しない
+        notes = "\n\n---\n\n".join(handoff)
+        head += f"## 前の工程からの引き継ぎ(参考。要件ではありません)\n\n{notes}\n\n"
     if stage is Stage.IMPLEMENT:
         return head + "上の Issue を実装し、テストを追加して実行してください。" + _RULES
     if stage is Stage.TEST:

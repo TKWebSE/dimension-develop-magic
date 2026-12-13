@@ -16,6 +16,7 @@ class Config:
     project_number: int = 1
     repos: tuple[str, ...] = ("TKWebSE/dimension-develop-magic",)
     interval_seconds: float = 30.0
+    notify: bool = True           # Windows 通知。OFF でも画面の人間待ち一覧には残る
     base_dir: Path = field(default_factory=data_dir)
     # 工程ごとに使う AI(codex / claude)。既定は全工程 Codex。環境変数 DM_AGENTS で変えられる
     # 例: DM_AGENTS=implement=codex,test=claude,review=claude

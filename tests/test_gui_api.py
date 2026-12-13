@@ -49,7 +49,7 @@ def test_error_item_turns_crystal_red():
 
 def test_private_provider_is_not_public():
     # pywebview は公開メソッド・属性を JS へ出す。内部の provider は出さない名前であること
-    assert [n for n in dir(Api) if not n.startswith("_")] == ["get_state", "open_link", "set_monitor", "stop_running"]
+    assert [n for n in dir(Api) if not n.startswith("_")] == ["get_settings", "get_state", "open_link", "save_settings", "set_monitor", "stop_running"]
 
 
 def test_open_link_allows_only_github_https():

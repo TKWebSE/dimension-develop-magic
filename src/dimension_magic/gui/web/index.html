@@ -21,6 +21,14 @@ h1{margin:0;flex:1 1 100%;text-align:center;font-size:34px;letter-spacing:.24em;
 h1 small{display:block;font-size:12px;letter-spacing:.8em;color:var(--mute);-webkit-text-fill-color:var(--mute)}
 h2{margin:0 0 12px;font-size:17px;letter-spacing:.14em;color:#E9D5A1;font-weight:600}
 button{font:inherit;cursor:pointer}
+#gear{height:48px;padding:0 18px;border:1px solid #D4AF6A66;border-radius:2px;background:transparent;color:#E9D5A1;letter-spacing:.1em}
+dialog{background:var(--card);color:var(--ink);border:1px solid var(--gold);border-radius:6px;padding:24px 28px;width:min(520px,92vw)}
+dialog::backdrop{background:#000000B3}
+dialog label{display:block;margin:12px 0 4px;color:#E9D5A1;font-size:13px}
+dialog input[type=text],dialog input[type=number],dialog textarea{width:100%;padding:8px 10px;background:#08070B;color:var(--ink);border:1px solid #D4AF6A55;border-radius:3px;font:inherit}
+dialog .hint{color:var(--mute);font-size:12px}.dlg-msg{min-height:22px;margin-top:10px;font-weight:700}
+dialog .act{display:flex;gap:10px;justify-content:flex-end;margin-top:14px}
+dialog .act button{padding:8px 20px;border:1px solid var(--gold);border-radius:3px;background:transparent;color:#F5EBD0}
 #stop{height:48px;padding:0 20px;border:1px solid #F0364F;border-radius:2px;background:#B3001B26;color:#FFD9DE;letter-spacing:.1em}
 #stop[hidden]{display:none}
 .meta{width:100%;text-align:center;color:var(--mute);font-size:13px;display:flex;gap:18px;justify-content:center;flex-wrap:wrap}
@@ -95,6 +103,7 @@ body[data-crystal=off] .halo{opacity:.08}body[data-crystal=off] .floor{opacity:.
     <span id="conn" class="demo"></span>
     <button id="toggle" type="button">⏻ 監視 OFF</button>
     <button id="stop" type="button" hidden>■ 実行を停止</button>
+    <button id="gear" type="button">⚙ 設定</button>
     <div class="meta" id="meta"></div>
   </header>
   <main>
@@ -116,6 +125,17 @@ body[data-crystal=off] .halo{opacity:.08}body[data-crystal=off] .floor{opacity:.
   </main>
   <section class="log" id="log"></section>
 </div>
+<dialog id="dlg">
+  <h2>⚙ 設定</h2>
+  <label for="s-owner">Project のオーナー</label><input id="s-owner" type="text" autocomplete="off">
+  <label for="s-num">Project の番号</label><input id="s-num" type="number" min="1">
+  <label for="s-repos">許可するリポジトリ(1 行に 1 つ。例: オーナー/名前)</label><textarea id="s-repos" rows="3"></textarea>
+  <label for="s-int">確認の間隔(秒。10〜3600)</label><input id="s-int" type="number" min="10" max="3600">
+  <label><input id="s-notify" type="checkbox"> 🔔 Windows 通知を出す(OFF でも人間待ちは画面に残ります)</label>
+  <p class="hint">保存した設定は、アプリを再起動すると反映されます。</p>
+  <div class="dlg-msg" id="s-msg"></div>
+  <div class="act"><button id="s-cancel" type="button">閉じる</button><button id="s-save" type="button">💾 保存</button></div>
+</dialog>
 <script>
 // クリスタルの面(上6枚・下6枚)を作る
 const gem = document.getElementById("gem");
@@ -220,6 +240,22 @@ document.getElementById("toggle").onclick = async () => {
 document.getElementById("stop").onclick = async () => {
   if (!api() || !confirm("実行中の AI を止めます。よろしいですか?(止めた Issue は Blocked になります)")) return;
   state = await api().stop_running(); render();
+};
+// 設定(保存は Python 側で検証する。ここは入力欄と表示だけ)
+const $ = id => document.getElementById(id);
+$("gear").onclick = async () => {
+  if (!api()) { return; }
+  const s = await api().get_settings();
+  $("s-owner").value = s.owner || ""; $("s-num").value = s.project_number || "";
+  $("s-repos").value = (s.repos || []).join("\n"); $("s-int").value = s.interval_seconds || 30;
+  $("s-notify").checked = s.notify !== false; $("s-msg").textContent = ""; $("dlg").showModal();
+};
+$("s-cancel").onclick = () => $("dlg").close();
+$("s-save").onclick = async () => {
+  const r = await api().save_settings({owner: $("s-owner").value, project_number: $("s-num").value,
+    repos: $("s-repos").value, interval_seconds: $("s-int").value, notify: $("s-notify").checked});
+  const m = $("s-msg"); m.textContent = r.ok ? "✅ 保存しました。再起動すると反映されます。" : "⚠️ " + r.error;
+  m.style.color = r.ok ? "#34D399" : "#F0364F";
 };
 window.addEventListener("pywebviewready", load);
 setInterval(() => state && renderMeta(), 1000);
