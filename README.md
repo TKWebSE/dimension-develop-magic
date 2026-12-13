@@ -3,6 +3,15 @@
 
 GitHub の Issue を AI(Codex)に実装させ、人がレビューして取り込む開発ハーネス。要件は `docs/requirements.md`。
 
+## かんたん起動(Windows)
+```powershell
+gh repo clone TKWebSE/dimension-develop-magic
+cd dimension-develop-magic
+.\scripts\setup.ps1
+```
+Python 3.11 以上・Git・GitHub CLI(gh)が必要。`gh auth login` は先に済ませておく。
+いまの画面は**見本データ**を表示する(GitHub の監視は未実装)。
+
 ## 開発(Windows / Python 3.11 以上)
 ```powershell
 python -m pip install -e ".[dev]"
