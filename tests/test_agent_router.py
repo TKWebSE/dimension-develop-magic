@@ -63,3 +63,14 @@ def test_cli_agent_uses_stage_command_and_reports_missing_command(tmp_path: Path
     assert "TEST-CMD" in agent.launch(Stage.TEST, "hi", tmp_path, 10).wait().output
     with pytest.raises(StartFailed):
         CliAgent(("dimension-magic-no-such-command",)).launch(Stage.REVIEW, "x", tmp_path, 1)
+
+
+def test_router_labels_and_comment_introduces_agent():
+    from dimension_magic.core.orchestrator import _comment
+    from dimension_magic.core.store import TaskRecord
+    from dimension_magic.core.workflow import Outcome
+    r = build_router({"implement": "codex", "test": "claude", "review": "claude"})
+    assert r.label(Stage.IMPLEMENT) == "Codex" and r.label(Stage.TEST) == "Claude Code"
+    assert AgentRouter({}).label(Stage.REVIEW) == "AI"                      # 割り当てなしは「AI」
+    c = _comment(Stage.REVIEW, Outcome.PASS, "問題なし", TaskRecord("o/r#1"), None, r.label(Stage.REVIEW))
+    assert "**Claude Code**（レビュー担当）です" in c and "レビュー工程" in c

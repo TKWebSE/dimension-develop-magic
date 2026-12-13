@@ -280,3 +280,10 @@ def test_handoff_is_put_in_prompt_and_failure_does_not_stop():
     tr2.notes = None            # 引き継ぎが読めない
     o2.tick()
     assert len(ag2.prompts) == 1 and "引き継ぎ" not in ag2.prompts[0]
+
+
+def test_comment_names_the_agent_and_stage():
+    o, tr, ws, ag, nt, st = make([task(status=Status.READY_TEST)], [ok(result_block("fail"))])
+    ag.label = lambda stage: "Claude Code"
+    o.tick()
+    assert "**Claude Code**（テスト担当）です" in tr.comments[0][1]

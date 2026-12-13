@@ -12,8 +12,13 @@ from .status import Stage
 class AgentRouter:
     """Agent の窓口(ports.Agent)を満たし、工程に応じて割り当てた Agent へ渡す。"""
 
-    def __init__(self, agents: dict[Stage, Agent]):
+    def __init__(self, agents: dict[Stage, Agent], labels: dict[Stage, str] | None = None):
         self._agents = dict(agents)
+        self._labels = dict(labels or {})   # 工程ごとの AI の表示名(コメントで名乗るのに使う)
+
+    def label(self, stage: Stage) -> str:
+        """その工程を担当する AI の表示名。割り当てがなければ「AI」。"""
+        return self._labels.get(stage, "AI")
 
     def launch(self, stage: Stage, prompt: str, cwd: Path, timeout_seconds: int) -> AgentJob:
         agent = self._agents.get(stage)
