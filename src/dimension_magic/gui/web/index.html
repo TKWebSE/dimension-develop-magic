@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DIMENSION DEVELOP MAGIC</title>
+<style>
+/* 黒と金を基調にした画面。docs/ui/ の画面案を、単体で動く形にしたもの */
+:root{--gold:#D4AF6A;--ink:#EDE8DC;--mute:#9C9482;--bg:#08070B;--card:#100E15;--c:#6B6875}
+body[data-crystal=err]{--c:#B3001B}
+body[data-crystal=wait]{--c:#9333EA}
+body[data-crystal=run]{--c:#2563EB}
+body[data-crystal=none]{--c:#10B981}
+body[data-crystal=off]{--c:#6B6875}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.6 "Yu Mincho","Hiragino Mincho ProN","Noto Serif JP",serif}
+.wrap{min-height:100vh;padding:28px;display:flex;flex-direction:column;gap:20px}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:24px;justify-content:center}
+h1{margin:0;flex:1 1 100%;text-align:center;font-size:34px;letter-spacing:.24em;font-weight:600;
+   background:linear-gradient(180deg,#FFF6D8,var(--gold) 55%,#8A6A2F);-webkit-background-clip:text;background-clip:text;color:transparent}
+h1 small{display:block;font-size:12px;letter-spacing:.8em;color:var(--mute);-webkit-text-fill-color:var(--mute)}
+h2{margin:0 0 12px;font-size:17px;letter-spacing:.14em;color:#E9D5A1;font-weight:600}
+button{font:inherit;cursor:pointer}
+#toggle{height:48px;padding:0 24px;border:1px solid var(--c);border-radius:2px;background:transparent;color:#F5EBD0;
+        letter-spacing:.12em;box-shadow:0 0 18px -6px var(--c)}
+.demo{color:var(--mute);font-size:12px}
+main{display:flex;flex-wrap:wrap;gap:20px;flex:1}
+.card{background:var(--card);border:1px solid #D4AF6A40;border-radius:6px;padding:20px;flex:1 1 0;min-width:300px}
+.row{display:grid;grid-template-columns:40px 1fr auto;gap:2px 12px;padding:12px 8px;border-bottom:1px solid #D4AF6A22;cursor:pointer}
+.row.sel{background:#D4AF6A14}
+.row .no{color:var(--mute)}.row .sub{grid-column:2;font-size:12px;color:var(--mute)}
+.row .st{font-size:12px;font-weight:700}.row .tm{grid-column:3;justify-self:end;font-size:12px;color:#E9D5A1;font-variant-numeric:tabular-nums}
+.k-err .st{color:#F0364F}.k-wait .st{color:#C084FC}.k-run .st{color:#60A5FA}.k-done .st{color:#34D399}.k-idle .st{color:var(--mute)}
+.empty{color:var(--mute)}
+aside{display:flex;flex-direction:column;gap:12px}
+aside .head{font-weight:700}
+.log{background:var(--card);border:1px solid #D4AF6A40;border-radius:6px;padding:16px 20px;color:var(--mute)}
+.log div{white-space:pre-wrap}
+/* 中央のクリスタルと魔法陣 */
+.stage{flex:0 0 360px;position:relative;min-height:440px;display:flex;align-items:center;justify-content:center}
+.circle{position:absolute;fill:none;stroke:var(--gold);filter:drop-shadow(0 0 6px var(--c))}
+.circle text{fill:#E9D5A1;stroke:none;font:600 15px serif;letter-spacing:5px}
+.back{width:400px;height:400px;animation:turn 90s linear infinite;opacity:.35}
+.floor{width:420px;height:420px;animation:floor 40s linear infinite}
+.halo{position:absolute;width:300px;height:420px;border-radius:50%;background:radial-gradient(closest-side,var(--c),transparent);opacity:.45;animation:pulse 5s ease-in-out infinite}
+.float{position:relative;animation:float 6s ease-in-out infinite alternate}
+.gemwrap{transform:scale(1.35);perspective:700px;filter:drop-shadow(0 0 5px #FFF4D6) drop-shadow(0 0 34px var(--c))}
+.gem{position:relative;width:70px;height:234px;transform-style:preserve-3d;animation:spin 16s linear infinite}
+.gem i{position:absolute;left:0;width:70px;height:117px;background:linear-gradient(165deg,#FFFDF5E6,var(--c) 30%,#14101FF2 72%,#E9D5A1B3)}
+.gem i:nth-child(odd){background:linear-gradient(200deg,#14101FF2,var(--c) 55%,#FFFFFFD9 62%,#2A2140E6)}
+.gem .t{top:0;clip-path:polygon(50% 0,100% 100%,0 100%);transform-origin:50% 100%;transform:rotateY(var(--a)) translateZ(60.6px) rotateX(31.2deg)}
+.gem .b{top:117px;clip-path:polygon(0 0,100% 0,50% 100%);transform-origin:50% 0;transform:rotateY(var(--a)) translateZ(60.6px) rotateX(-31.2deg)}
+body[data-crystal=off] .gem,body[data-crystal=off] .float,body[data-crystal=off] .halo,body[data-crystal=off] .back,body[data-crystal=off] .floor{animation-play-state:paused}
+body[data-crystal=off] .halo{opacity:.08}body[data-crystal=off] .floor{opacity:.25}
+@keyframes spin{from{transform:rotateX(-8deg) rotateY(0)}to{transform:rotateX(-8deg) rotateY(360deg)}}
+@keyframes float{to{translate:0 -14px}}
+@keyframes pulse{50%{scale:.88}}
+@keyframes turn{to{transform:rotate(-360deg)}}
+@keyframes floor{from{transform:translateY(150px) rotateX(74deg) rotate(0)}to{transform:translateY(150px) rotateX(74deg) rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+</head>
+<body data-crystal="off">
+<div class="wrap">
+  <header>
+    <h1>DIMENSION DEVELOP MAGIC<small>✦ 異次元を作り出す魔術 ✦</small></h1>
+    <span id="conn" class="demo"></span>
+    <button id="toggle" type="button">⏻ 監視 OFF</button>
+  </header>
+  <main>
+    <section class="card"><h2>Issue</h2><div id="list"></div></section>
+    <div class="stage" role="img" aria-label="魔法陣の上で回るクリスタル">
+      <svg class="circle back" viewBox="0 0 400 400"><g id="mc">
+        <circle cx="200" cy="200" r="196" stroke-width="2"/><circle cx="200" cy="200" r="188"/>
+        <path id="ring" d="M200 34a166 166 0 1 1-.1 0"/>
+        <text><textPath href="#ring" textLength="1030">DIMENSION ✦ DEVELOP ✦ MAGIC ✦ DIMENSION ✦ DEVELOP ✦ MAGIC ✦</textPath></text>
+        <circle cx="200" cy="200" r="148" stroke-width="2"/><path d="M200 52L328 274H72ZM200 348L72 126H328Z"/>
+        <circle cx="200" cy="200" r="74"/><circle cx="200" cy="200" r="66" stroke-dasharray="2 8"/>
+        <g fill="#08070B"><circle cx="200" cy="52" r="13"/><circle cx="328" cy="126" r="13"/><circle cx="328" cy="274" r="13"/><circle cx="200" cy="348" r="13"/><circle cx="72" cy="274" r="13"/><circle cx="72" cy="126" r="13"/></g>
+      </g></svg>
+      <svg class="circle floor" viewBox="0 0 400 400"><use href="#mc"/></svg>
+      <div class="halo"></div>
+      <div class="float"><div class="gemwrap"><div class="gem" id="gem"></div></div></div>
+    </div>
+    <section class="card"><aside id="detail"></aside></section>
+  </main>
+  <section class="log" id="log"></section>
+</div>
+<script>
+// クリスタルの面(上6枚・下6枚)を作る
+const gem = document.getElementById("gem");
+for (const k of ["t", "b"]) for (let a = 0; a < 360; a += 60) {
+  const f = document.createElement("i"); f.className = k; f.style.setProperty("--a", a + "deg"); gem.appendChild(f);
+}
+// ブラウザで直接開いたとき用の見本(本番は Python の get_state を使う)
+const DEMO = {on: true, demo: true, crystal: "wait", log: ["見本データです"], items: [
+  {number: 11, title: "通知の重複を防ぐ", status: "Ready to merge", kind: "wait", who: "御主人様", seconds: 1450, note: "差分を確認してマージを判断してください。"},
+  {number: 12, title: "設定画面を追加", status: "Implementation", kind: "run", who: "Codex", seconds: 754, note: ""}]};
+const HEAD = {err: "✕ エラー", wait: "⏸ 人間待ち", run: "▶ 進行中", done: "✓ 完了", idle: "・ 待機"};
+let state = null, selected = null;
+const api = () => window.pywebview && window.pywebview.api;
+const mmss = s => `${Math.floor(s / 60)}分${String(s % 60).padStart(2, "0")}秒`;
+// 外部由来の文字列(Issue のタイトル等)は textContent だけで表示する(HTML として解釈しない)
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
+function render() {
+  document.body.dataset.crystal = state.crystal;
+  document.getElementById("toggle").textContent = state.on ? "⏻ 監視 ON" : "⏻ 監視 OFF";
+  document.getElementById("conn").textContent = state.demo ? "※ 見本データ(実際の監視はまだ動きません)" : "";
+  const list = document.getElementById("list"); list.replaceChildren();
+  if (!state.items.length) list.append(el("p", "empty", "対象の Issue はありません"));
+  for (const i of state.items) {
+    const r = el("div", `row k-${i.kind}` + (i.number === selected ? " sel" : ""));
+    r.append(el("span", "no", "#" + i.number), el("span", "", i.title), el("span", "st", i.status),
+             el("span", "sub", i.who), el("span", "tm", "⏱ " + mmss(i.seconds)));
+    r.onclick = () => { selected = i.number; render(); };
+    list.append(r);
+  }
+  const cur = state.items.find(i => i.number === selected) || state.items.find(i => i.kind === "wait") || state.items[0];
+  const d = document.getElementById("detail"); d.replaceChildren();
+  if (cur) d.append(el("div", "head k-" + cur.kind, HEAD[cur.kind] || ""), el("h2", "", `#${cur.number} ${cur.title}`),
+                    el("div", "", cur.status), el("div", "", cur.note || ""));
+  else d.append(el("h2", "", "Issue はありません"), el("div", "", "次の確認を待っています。"));
+  const log = document.getElementById("log"); log.replaceChildren(el("span", "", "ログ　"));
+  for (const l of state.log) log.append(el("div", "", l));
+}
+async function load() { state = api() ? await api().get_state() : (state || DEMO); render(); }
+document.getElementById("toggle").onclick = async () => {
+  state = api() ? await api().set_monitor(!state.on) : {...state, on: !state.on, crystal: state.on ? "off" : "wait"};
+  render();
+};
+window.addEventListener("pywebviewready", load);
+load(); setInterval(load, 3000);
+</script>
+</body>
+</html>
