@@ -45,3 +45,13 @@ def test_failure_does_not_raise_or_repeat():
 def test_unknown_kind_is_rejected():
     with pytest.raises(ValueError):
         Notifier(Spy()).notify_human_wait(1, "なぞ")
+
+
+def test_toast_script_uses_env_and_escapes_and_falls_back():
+    from dimension_magic.integrations.notify import toast
+    s = toast._SCRIPT
+    # 文面は環境変数から読み、XML に入れる前にエスケープする(Issue のタイトルによる注入を防ぐ)
+    assert "$env:DM_TITLE" in s and "SecurityElement]::Escape($env:DM_TITLE)" in s and "SecurityElement]::Escape($env:DM_BODY)" in s
+    assert "ToastGeneric" in s and "ShowBalloonTip" in s        # トースト、失敗時はバルーン
+    assert "{title}" not in s and "{body}" not in s
+    assert toast._icon_path().endswith("icon.png")              # リポジトリ内の絵が見つかる

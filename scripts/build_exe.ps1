@@ -14,6 +14,7 @@ python -m PyInstaller --noconfirm --clean --onefile --windowed `
     --icon assets\icon.ico `
     --paths src `
     --add-data "src\dimension_magic\gui\web;dimension_magic\gui\web" `
+    --add-data "assets;assets" `
     src\dimension_magic\main.py
 
 Write-Host "完了: dist\DimensionDevelopMagic.exe"
