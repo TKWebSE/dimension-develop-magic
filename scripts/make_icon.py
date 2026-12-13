@@ -5,7 +5,7 @@
 import math
 from pathlib import Path
 
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFilter
 
 S = 1024                      # 描画サイズ(縮小して滑らかにする)
 GOLD, GOLD_DK = (232, 190, 92), (150, 112, 40)
@@ -17,24 +17,42 @@ def polar(c, r, deg):
     return (c + r * math.cos(a), c + r * math.sin(a))
 
 
+def glow(size, center, radius, color, alpha):
+    """中心から外へ薄れる光。"""
+    layer = Image.new("RGBA", size, (0, 0, 0, 0))
+    ImageDraw.Draw(layer).ellipse((center[0] - radius, center[1] - radius, center[0] + radius, center[1] + radius),
+                                  fill=(*color, alpha))
+    return layer.filter(ImageFilter.GaussianBlur(radius / 2.2))
+
+
 def draw() -> Image.Image:
-    im = Image.new("RGBA", (S, S), (0, 0, 0, 0))
-    d = ImageDraw.Draw(im)
     c = S / 2
-    d.ellipse((0, 0, S, S), fill=(10, 8, 18, 255))                                  # 黒い土台
-    for r, w, col in ((480, 22, GOLD), (415, 10, GOLD_DK)):                          # 魔法陣の二重の輪
+    base = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+    d = ImageDraw.Draw(base)
+    d.ellipse((0, 0, S, S), fill=(8, 6, 14, 255))                                    # 黒い土台
+    base = Image.alpha_composite(base, glow((S, S), (c, c), 330, (123, 63, 228), 170))   # 中央の紫の光
+    d = ImageDraw.Draw(base)
+    for r, w, col in ((486, 18, GOLD), (452, 6, GOLD_DK), (400, 8, GOLD_DK)):         # 魔法陣の三重の輪
         d.ellipse((c - r, c - r, c + r, c + r), outline=col, width=w)
     for off in (0, 180):                                                             # 重なる三角形
-        pts = [polar(c, 415, off - 90 + k * 120) for k in range(3)]
-        d.polygon(pts, outline=GOLD_DK, width=10)
-    cr = [(c, c - 270), (c + 150, c), (c, c + 270), (c - 150, c)]                    # クリスタル
-    d.polygon(cr, fill=(120, 70, 200, 255), outline=GOLD, width=14)
-    d.polygon([cr[0], cr[1], (c, c)], fill=(170, 120, 240, 255))                     # 面の明暗
-    d.polygon([cr[0], (c, c), cr[3]], fill=(205, 165, 255, 255))
-    d.polygon([cr[2], cr[1], (c, c)], fill=(78, 42, 150, 255))
-    d.line([cr[0], (c, c), cr[2]], fill=GOLD, width=6)
-    d.line([cr[3], (c, c), cr[1]], fill=GOLD, width=6)
-    return im
+        d.polygon([polar(c, 400, off - 90 + k * 120) for k in range(3)], outline=GOLD_DK, width=9)
+    for k in range(6):                                                               # 頂点の宝珠
+        x, y = polar(c, 400, -90 + k * 60)
+        d.ellipse((x - 20, y - 20, x + 20, y + 20), fill=(8, 6, 14, 255), outline=GOLD, width=7)
+    # クリスタル(面ごとに明暗を付けて立体にする)
+    top, right, bottom, left, mid = (c, c - 285), (c + 160, c), (c, c + 285), (c - 160, c), (c, c)
+    facets = [((top, right, mid), (178, 128, 255)), ((top, mid, left), (222, 190, 255)),
+              ((bottom, right, mid), (84, 44, 170)), ((bottom, mid, left), (122, 70, 214))]
+    crystal = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+    cd = ImageDraw.Draw(crystal)
+    for pts, col in facets:
+        cd.polygon(pts, fill=(*col, 255))
+    cd.polygon((top, (c + 40, c - 110), (c - 20, c - 40)), fill=(255, 255, 255, 120))   # 上面のハイライト
+    cd.polygon((top, right, bottom, left), outline=GOLD, width=13)
+    cd.line((top, mid, bottom), fill=GOLD, width=5)
+    cd.line((left, mid, right), fill=GOLD, width=5)
+    base = Image.alpha_composite(base, glow((S, S), (c, c), 230, (190, 140, 255), 110))  # クリスタルの発光
+    return Image.alpha_composite(base, crystal)
 
 
 if __name__ == "__main__":
