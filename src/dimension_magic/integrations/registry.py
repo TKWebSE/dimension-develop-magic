@@ -7,12 +7,14 @@ from .codex.agent import CodexAgent
 
 # 使える AI。増やすときはここに足す(core は変更しない)
 FACTORIES = {"codex": CodexAgent, "claude": ClaudeAgent}
+# Issue のコメントで名乗るときの表示名
+LABELS = {"codex": "Codex", "claude": "Claude Code"}
 
 
 def build_router(assignment: dict[str, str]) -> AgentRouter:
     """assignment は {"implement": "codex", "test": "claude", ...}。知らない名前・工程は ValueError。"""
     made = {}
-    agents = {}
+    agents, labels = {}, {}
     for stage_name, ai in assignment.items():
         try:
             stage = Stage(stage_name)
@@ -21,7 +23,8 @@ def build_router(assignment: dict[str, str]) -> AgentRouter:
         if ai not in FACTORIES:
             raise ValueError(f"知らない AI です: {ai}({' / '.join(FACTORIES)})")
         agents[stage] = made.setdefault(ai, FACTORIES[ai]())   # 同じ AI は 1 つを使い回す
-    return AgentRouter(agents)
+        labels[stage] = LABELS[ai]
+    return AgentRouter(agents, labels)
 
 
 def parse_assignment(text: str) -> dict[str, str]:

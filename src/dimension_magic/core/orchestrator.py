@@ -230,7 +230,7 @@ class Orchestrator:
         # 同じ結果のコメントは重複させない(Status 更新の再試行でも 1 回だけ)
         key = f"{stage.value}-{rec.retries}-{outcome.value}-{rec.head[:7]}"
         try:
-            self.tracker.post_comment(task, key, _comment(stage, outcome, reason, rec, run))
+            self.tracker.post_comment(task, key, _comment(stage, outcome, reason, rec, run, self._who(stage)))
             self._update_status(task, decision.status)
         except Exception as e:  # noqa: BLE001 - 更新に失敗したら工程を進めない
             self.log(f"#{task.number} の更新に失敗しました。工程を進めません: {e}")
@@ -244,6 +244,11 @@ class Orchestrator:
         elif decision.status is Status.BLOCKED:
             kind = "requirement" if outcome is Outcome.NEEDS_HUMAN else "environment"
             self.notifier.notify_human_wait(task.number, kind, reason)
+
+    def _who(self, stage: Stage) -> str:
+        """この工程を担当した AI の名前。名乗りのコメントに使う。分からなければ「AI」。"""
+        label = getattr(self.agent, "label", None)
+        return label(stage) if callable(label) else "AI"
 
     def _handoff(self, task: Task) -> list[str]:
         """前工程の引き継ぎを読む。読めなくても作業は止めず、引き継ぎなしで進める。"""
@@ -274,9 +279,11 @@ class Orchestrator:
                 self._sleep(2)
 
 
-def _comment(stage: Stage, outcome: Outcome, reason: str, rec: TaskRecord, run: AgentRun | None) -> str:
-    """Issue に残す工程コメント。結果・対象コミット・所要時間と、AI の出力の末尾を書く。"""
-    lines = [f"## {_LABEL[stage]}工程: {_OUTCOME_LABEL[outcome]}", "", reason, ""]
+def _comment(stage: Stage, outcome: Outcome, reason: str, rec: TaskRecord, run: AgentRun | None,
+             who: str = "AI") -> str:
+    """Issue に残す工程コメント。最初に「どの AI が、どの工程の担当か」を名乗り、結果・対象コミット・所要時間と、AI の出力の末尾を書く。"""
+    lines = [f"## {_LABEL[stage]}工程: {_OUTCOME_LABEL[outcome]}", "",
+             f"**{who}**（{_LABEL[stage]}担当）です。{_LABEL[stage]}工程を担当しました。", "", reason, ""]
     if rec.head:
         lines.append(f"- 対象コミット: `{(rec.tested_commit or rec.head)[:7]}`")
     if rec.pr_url:
