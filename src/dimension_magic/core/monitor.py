@@ -8,6 +8,8 @@ from .orchestrator import Orchestrator
 
 # GitHub の呼び出し回数が上限に達したときの待ち時間(秒)。
 RATE_LIMIT_WAIT = 300.0
+# 3 つの工程がすべて作業中のときの、念のための待ち時間(秒)。作業が終われば、これより早く起こされる。
+SATURATED_WAIT = 300.0
 
 
 class Monitor:
@@ -16,7 +18,8 @@ class Monitor:
     def __init__(self, orchestrator: Orchestrator, interval: float = 30.0):
         self._o, self._interval = orchestrator, interval
         self._stop = threading.Event()
-        self._wake = threading.Event()   # 「今すぐ確認」で待ちを切り上げる
+        self._wake = threading.Event()   # 「今すぐ確認」や作業の完了で、待ちを切り上げる
+        self._o.on_finish = self.check_now   # 作業が終わったら、待たずにすぐ次を確認する
         self._thread: threading.Thread | None = None
 
     @property
@@ -51,6 +54,11 @@ class Monitor:
             self._o.log(f"復旧の確認に失敗しました: {e}")
         while not self._stop.is_set():
             wait = self._interval
+            if getattr(self._o, "saturated", lambda: False)():
+                # 3 つの工程がすべて作業中。確認しても始められないので、確認を省く(作業が終われば起こされる)
+                self._wake.wait(max(self._interval, SATURATED_WAIT))
+                self._wake.clear()
+                continue
             try:
                 self._o.tick()
             except Exception as e:  # noqa: BLE001 - 一時的な通信失敗などで止まらない
