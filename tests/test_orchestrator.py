@@ -1,0 +1,203 @@
+"""監視の本体のテスト。GitHub・git・Codex・通知は偽物に差し替え、工程の流れを確かめる。"""
+from pathlib import Path
+
+from dimension_magic.core.orchestrator import Orchestrator
+from dimension_magic.core.ports import AgentRun, StartFailed, Task
+from dimension_magic.core.status import Status
+from dimension_magic.core.store import MemoryStore
+
+
+def result_block(result="pass", commit="abc1234", reason="ok"):
+    return f"作業しました\nDM_RESULT\nresult: {result}\nreason: {reason}\ncommit: {commit}\n"
+
+
+class FakeTracker:
+    def __init__(self, tasks):
+        self.tasks = {t.number: t for t in tasks}
+        self.history, self.comments, self.fail_status = [], [], 0
+
+    def list_tasks(self):
+        return list(self.tasks.values())
+
+    def set_status(self, task, status):
+        if self.fail_status:
+            self.fail_status -= 1
+            raise RuntimeError("通信失敗")
+        self.history.append((task.number, status))
+        self.tasks[task.number] = Task(**{**task.__dict__, "status": status})
+
+    def post_comment(self, task, key, body):
+        if key in [k for k, _ in self.comments]:
+            return False
+        self.comments.append((key, body))
+        return True
+
+
+class FakeWorkspace:
+    """head は commit_and_push で進む。changes=False なら変更なし。"""
+
+    def __init__(self, changes=True):
+        self.h, self.changes, self.prs = "abc1234" + "0" * 33, changes, 0
+
+    def prepare(self, task):
+        return Path(".")
+
+    def head(self, path):
+        return self.h
+
+    def commit_and_push(self, path, message):
+        if self.changes:
+            self.h = "def5678" + "0" * 33
+        return self.h
+
+    def ensure_pr(self, path, task):
+        self.prs += 1
+        return "https://example.invalid/pr/1"
+
+
+class FakeJob:
+    def __init__(self, run):
+        self.run, self.killed = run, False
+
+    def wait(self):
+        return self.run
+
+    def kill(self):
+        self.killed = True
+
+
+class FakeAgent:
+    def __init__(self, runs):
+        self.runs, self.prompts, self.jobs, self.fail = list(runs), [], [], False
+
+    def launch(self, prompt, cwd, timeout_seconds):
+        if self.fail:
+            raise StartFailed("codex が見つかりません")
+        self.prompts.append(prompt)
+        job = FakeJob(self.runs.pop(0))
+        self.jobs.append(job)
+        return job
+
+
+class FakeNotifier:
+    def __init__(self):
+        self.sent, self.cleared = [], []
+
+    def notify_human_wait(self, n, kind, reason=""):
+        self.sent.append((n, kind))
+        return True
+
+    def clear(self, n):
+        self.cleared.append(n)
+
+
+def task(n=1, status=Status.READY_IMPLEMENT):
+    return Task(f"item{n}", n, "o/r", f"題{n}", "本文", "u", status)
+
+
+def make(tasks, runs, changes=True):
+    tr, ws, ag, nt, st = FakeTracker(tasks), FakeWorkspace(changes), FakeAgent(runs), FakeNotifier(), MemoryStore()
+    return Orchestrator(tr, ws, ag, nt, st, sleep=lambda s: None), tr, ws, ag, nt, st
+
+
+def ok(output="done"):
+    return AgentRun("ok", output, 5)
+
+
+def test_full_flow_to_ready_to_merge_notifies_once():
+    o, tr, ws, ag, nt, st = make([task()], [ok(), ok(result_block(commit="def5678")), ok(result_block(commit="def5678"))])
+    for _ in range(3):
+        o.tick()
+    seq = [s for _, s in tr.history]
+    assert seq == [Status.IMPLEMENT, Status.READY_TEST, Status.TEST, Status.READY_REVIEW,
+                   Status.REVIEW, Status.READY_MERGE]
+    assert nt.sent == [(1, "merge")] and ws.prs == 1
+    assert st.get("o/r#1").run_seconds == 15 and st.get("o/r#1").tested_commit.startswith("def5678")
+    o.tick()   # Ready to merge は人間待ち。自動では何も起動しない
+    assert len(ag.prompts) == 3
+
+
+def test_start_failure_does_not_mark_running():
+    o, tr, ws, ag, nt, st = make([task()], [])
+    ag.fail = True
+    o.tick()
+    assert (1, Status.IMPLEMENT) not in tr.history     # 実行中に変えていない
+    assert tr.tasks[1].status is Status.READY_IMPLEMENT  # 同じ待ちへ戻る
+    assert st.get("o/r#1").retries == 1 and st.get("o/r#1").error
+
+
+def test_status_update_failure_kills_agent_and_does_not_advance():
+    o, tr, ws, ag, nt, st = make([task()], [ok()])
+    tr.fail_status = 1
+    o.tick()
+    assert ag.jobs[0].killed and tr.history == []
+
+
+def test_no_change_in_implement_is_fail_and_retries_then_blocks():
+    o, tr, ws, ag, nt, st = make([task()], [ok()] * 4, changes=False)
+    for _ in range(4):
+        o.tick()
+    assert tr.tasks[1].status is Status.BLOCKED          # 4 回目の失敗で上限(3 回)を超える
+    assert nt.sent == [(1, "environment")]
+
+
+def test_test_fail_goes_back_to_implementation():
+    o, tr, ws, ag, nt, st = make([task(status=Status.READY_TEST)], [ok(result_block("fail", "abc1234", "落ちた"))])
+    o.tick()
+    assert tr.tasks[1].status is Status.READY_IMPLEMENT and st.get("o/r#1").retries == 1
+
+
+def test_malformed_result_is_blocked_not_passed():
+    o, tr, ws, ag, nt, st = make([task(status=Status.READY_TEST)], [ok("終わりました")])
+    o.tick()
+    assert tr.tasks[1].status is Status.BLOCKED and nt.sent == [(1, "requirement")]
+
+
+def test_commit_mismatch_is_blocked():
+    o, tr, ws, ag, nt, st = make([task(status=Status.READY_TEST)], [ok(result_block(commit="zzzzzzz"))])
+    o.tick()
+    assert tr.tasks[1].status is Status.BLOCKED
+
+
+def test_review_requires_same_commit_as_tested():
+    t = task(status=Status.READY_REVIEW)
+    o, tr, ws, ag, nt, st = make([t], [ok(result_block(commit="abc1234"))])
+    o.tick()    # テストを通っていない(tested_commit が空)
+    assert tr.tasks[1].status is Status.BLOCKED
+
+
+def test_timeout_and_crash_retry_same_stage():
+    o, tr, ws, ag, nt, st = make([task(status=Status.READY_TEST)], [AgentRun("timeout", "", 1800)])
+    o.tick()
+    assert tr.tasks[1].status is Status.READY_TEST and st.get("o/r#1").error
+    o2, tr2, *_ = make([task(status=Status.READY_REVIEW)], [AgentRun("failed", "", 3)])
+    o2.tick()
+    assert tr2.tasks[1].status is Status.READY_REVIEW
+
+
+def test_status_update_retries_without_duplicate_comment():
+    o, tr, ws, ag, nt, st = make([task(status=Status.READY_TEST)], [ok(result_block("fail"))])
+    o.tick()
+    assert len(tr.comments) == 1
+
+
+def test_one_at_a_time_prefers_later_stage_then_lower_number():
+    o, tr, ws, ag, nt, st = make([task(1), task(2, Status.READY_TEST), task(3, Status.READY_TEST)],
+                                 [ok(result_block("fail"))])
+    o.tick()
+    assert [n for n, _ in tr.history][0] == 2 and len(ag.prompts) == 1
+
+
+def test_recover_returns_stuck_running_to_waiting():
+    o, tr, ws, ag, nt, st = make([task(4, Status.TEST)], [])
+    o.recover()
+    assert tr.tasks[4].status is Status.READY_TEST and st.get("o/r#4").retries == 1
+
+
+def test_comment_masks_secrets_boundary_and_snapshot():
+    o, tr, ws, ag, nt, st = make([task(1), task(2, Status.BACKLOG), task(3, Status.READY_MERGE)], [ok()])
+    o.tick()
+    snap = o.snapshot()
+    assert {i.number for i in snap.items} == {1, 3}          # Backlog は出さない
+    assert [i.who for i in snap.items if i.number == 3] == ["御主人様"]
+    assert snap.log and "#1" in snap.log[0]

@@ -11,12 +11,14 @@ PACKAGES = [
     "dimension_magic.integrations.github",
     "dimension_magic.integrations.codex",
     "dimension_magic.integrations.notify",
+    "dimension_magic.integrations.git",
+    "dimension_magic.storage",
 ]
 
 
 def test_main_returns_zero(monkeypatch):
     # 起動口が正常終了(0)を返すこと。テストでは本物の画面を開かず、偽の run に差し替える
-    monkeypatch.setattr("dimension_magic.main.run", lambda: 0)
+    monkeypatch.setattr("dimension_magic.main.run", lambda *a, **k: 0)
     assert main() == 0
 
 

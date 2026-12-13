@@ -32,7 +32,7 @@ def test_timeout_stops_the_process(tmp_path: Path):
 
 def test_nonzero_exit_is_failed(tmp_path: Path):
     r = run_codex("x", tmp_path, 10, _fake("import sys; sys.exit(3)"))
-    assert r.kind == "failed" and to_outcome(r) is Outcome.FAIL
+    assert r.kind == "failed" and to_outcome(r) is Outcome.CRASHED
 
 
 def test_output_is_redacted_and_clipped(tmp_path: Path):
