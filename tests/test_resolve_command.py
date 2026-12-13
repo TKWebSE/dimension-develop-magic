@@ -62,3 +62,13 @@ def test_missing_workdir_is_reported_separately(tmp_path: Path):
     with pytest.raises(FileNotFoundError) as e:
         launch_process((sys.executable, "-c", "pass"), "x", tmp_path / "なし", 5)
     assert "作業フォルダ" in str(e.value) and str(tmp_path) not in str(e.value)   # パスは公開コメントに載せない
+
+
+def test_finds_winget_claude(monkeypatch, tmp_path: Path):
+    exe = tmp_path / "Microsoft" / "WinGet" / "Packages" / "Anthropic.ClaudeCode_Microsoft.Winget.Source_x" / "claude.exe"
+    exe.parent.mkdir(parents=True)
+    exe.write_text("", encoding="utf-8")
+    monkeypatch.setattr(process.shutil, "which", lambda name: None)
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    monkeypatch.setenv("APPDATA", str(tmp_path / "none"))
+    assert resolve_command(("claude", "-p"))[0] == str(exe)
