@@ -19,7 +19,7 @@ def build_api(config: Config | None = None) -> Api:
     client = GitHubClient(cfg.owner, cfg.project_number, set(cfg.repos))
     orch = Orchestrator(
         GitHubTracker(client), GitWorkspace(cfg.base_dir / "work"), build_router(agents_from_env(cfg.agents)), Notifier(),
-        JsonStore(cfg.base_dir / "records.json"),
+        JsonStore(cfg.base_dir / "records.json"), interval=cfg.interval_seconds,
     )
     return Api(orch.snapshot, Monitor(orch, cfg.interval_seconds))
 

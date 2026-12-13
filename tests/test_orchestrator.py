@@ -26,6 +26,15 @@ class FakeTracker:
         self.history.append((task.number, status))
         self.tasks[task.number] = Task(**{**task.__dict__, "status": status})
 
+    pr = "open"
+    ready_marked = 0
+
+    def pr_state(self, url):
+        return self.pr
+
+    def mark_pr_ready(self, url):
+        self.ready_marked += 1
+
     def post_comment(self, task, key, body):
         if key in [k for k, _ in self.comments]:
             return False
@@ -201,3 +210,54 @@ def test_comment_masks_secrets_boundary_and_snapshot():
     assert {i.number for i in snap.items} == {1, 3}          # Backlog は出さない
     assert [i.who for i in snap.items if i.number == 3] == ["御主人様"]
     assert snap.log and "#1" in snap.log[0]
+
+
+def test_ready_to_merge_marks_pr_ready_then_merge_confirmed_sets_done():
+    o, tr, ws, ag, nt, st = make([task()], [ok(), ok(result_block(commit="def5678")), ok(result_block(commit="def5678"))])
+    for _ in range(3):
+        o.tick()
+    assert tr.ready_marked == 1 and tr.tasks[1].status is Status.READY_MERGE
+    o.tick()                                   # まだ open: 何も起きない
+    assert tr.tasks[1].status is Status.READY_MERGE
+    tr.pr = "merged"
+    o.tick()
+    assert tr.tasks[1].status is Status.DONE
+    assert sum("merged-" in k for k, _ in tr.comments) == 1
+    o.tick()
+    assert sum("merged-" in k for k, _ in tr.comments) == 1   # 完了後に重複して書かない
+
+
+def test_closed_unmerged_pr_is_flagged_not_done():
+    o, tr, ws, ag, nt, st = make([task(status=Status.READY_MERGE)], [])
+    rec = st.get("o/r#1"); rec.pr_url = "https://github.com/o/r/pull/9"; st.put(rec)
+    tr.pr = "closed"
+    o.tick()
+    assert tr.tasks[1].status is Status.READY_MERGE and st.get("o/r#1").error
+
+
+def test_stop_running_blocks_with_reason():
+    o, tr, ws, ag, nt, st = make([task()], [ok()])
+
+    class StopJob(FakeJob):
+        def wait(self):
+            o.stop_running()                    # 実行中に御主人様が停止を押した想定
+            return AgentRun("failed", "", 3)
+    orig = ag.launch
+    ag.launch = lambda *a, **k: (setattr(ag, "runs", []), StopJob(ok()))[1]
+    o.tick()
+    assert tr.tasks[1].status is Status.BLOCKED and nt.sent == [(1, "requirement")]
+    assert o.snapshot().can_stop is False
+
+
+def test_connection_state_is_reported():
+    o, tr, ws, ag, nt, st = make([task(status=Status.DONE)], [])
+    assert o.snapshot().checked_at == 0
+    o.tick()
+    s = o.snapshot()
+    assert s.checked_at > 0 and s.conn_error == ""
+    tr.list_tasks = lambda: (_ for _ in ()).throw(RuntimeError("オフライン"))
+    try:
+        o.tick()
+    except RuntimeError:
+        pass
+    assert "オフライン" in o.snapshot().conn_error

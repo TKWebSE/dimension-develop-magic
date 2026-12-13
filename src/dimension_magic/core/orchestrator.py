@@ -40,10 +40,13 @@ class Orchestrator:
 
     def __init__(self, tracker: Tracker, workspace: Workspace, agent: Agent, notifier: Notifier,
                  store: Store, clock: Callable[[], float] = time.time,
-                 sleep: Callable[[float], None] = time.sleep):
+                 sleep: Callable[[float], None] = time.sleep, interval: float = 30.0):
         self.tracker, self.workspace, self.agent = tracker, workspace, agent
         self.notifier, self.store = notifier, store
-        self._clock, self._sleep = clock, sleep
+        self._clock, self._sleep, self._interval = clock, sleep, interval
+        self._checked_at, self._conn_error = 0.0, ""
+        self._job = None                  # 実行中の AI(停止操作用)
+        self._stop_requested = False
         self._tasks: list[Task] = []
         self._log: deque[str] = deque(maxlen=50)
 
@@ -66,10 +69,12 @@ class Orchestrator:
                 who = "御主人様"
             else:
                 who = ""
-            items.append(ViewItem(t.number, t.title, t.status, who, int(seconds), rec.error, rec.note))
+            items.append(ViewItem(t.number, t.title, t.status, who, int(seconds), rec.error, rec.note,
+                                  t.url, rec.pr_url))
         done = sorted((i for i in items if i.status is Status.DONE), key=lambda i: -i.number)[:_DONE_SHOWN]
         rest = sorted((i for i in items if i.status is not Status.DONE), key=lambda i: -i.number)
-        return Snapshot(items=rest + done, log=list(self._log)[::-1])
+        return Snapshot(items=rest + done, log=list(self._log)[::-1], checked_at=self._checked_at,
+                        interval=self._interval, conn_error=self._conn_error, can_stop=self._job is not None)
 
     # ---- 起動時の復旧 ----
     def recover(self) -> None:
@@ -77,7 +82,7 @@ class Orchestrator:
 
         同時実行は 1 件なので、起動時に実行中のものは必ず取り残し。やり直し回数に数える。
         """
-        self._tasks = self.tracker.list_tasks()
+        self._load()
         for t in self._tasks:
             stage = stage_of_running(t.status) if t.status else None
             if stage is None:
@@ -88,9 +93,49 @@ class Orchestrator:
                          "前回の実行が途中で止まっていました(PC の停止・再起動など)")
 
     # ---- 1 回の確認 ----
+    def stop_running(self) -> bool:
+        """実行中の AI を止める(御主人様の操作)。止めた Issue は理由を残して Blocked にする。"""
+        job = self._job
+        if job is None:
+            return False
+        self._stop_requested = True
+        job.kill()
+        return True
+
+    def _load(self) -> None:
+        """Project を読み直す。通信の成否と時刻を、画面の接続状態のために覚える。"""
+        try:
+            self._tasks = self.tracker.list_tasks()
+        except Exception as e:  # noqa: BLE001
+            self._conn_error = str(e)[:200] or "接続できません"
+            raise
+        self._conn_error, self._checked_at = "", self._clock()
+
+    def _confirm_merges(self) -> None:
+        """マージ待ちの PR が実際にマージされたかを確かめ、確認できたら Done にする(AI は使わない)。"""
+        for t in self._tasks:
+            rec = self.store.get(t.key)
+            if t.status is not Status.READY_MERGE or not rec.pr_url:
+                continue
+            try:
+                state = self.tracker.pr_state(rec.pr_url)
+                if state == "merged":
+                    self.tracker.post_comment(t, f"merged-{rec.pr_url}", "## マージを確認しました\n\nPR がマージされたため、完了にします。")
+                    self.tracker.set_status(t, Status.DONE)
+                    rec.error, rec.note = False, "マージを確認しました"
+                    self.store.put(rec)
+                    self.notifier.clear(t.number)
+                    self.log(f"#{t.number} のマージを確認し、完了にしました")
+                elif state == "closed":
+                    rec.error, rec.note = True, "PR がマージされずに閉じられています。確認してください"
+                    self.store.put(rec)
+            except Exception as e:  # noqa: BLE001 - 次の確認でやり直す
+                self.log(f"#{t.number} のマージ確認に失敗しました: {e}")
+
     def tick(self) -> None:
-        """Project を確認し、拾える Issue があれば 1 件処理する。"""
-        self._tasks = self.tracker.list_tasks()
+        """Project を確認し、マージの確認と、拾える Issue 1 件の処理をする。"""
+        self._load()
+        self._confirm_merges()
         waiting = [(t, s) for t in self._tasks if t.status and (s := stage_of_waiting(t.status))]
         if not waiting:
             return
@@ -123,13 +168,20 @@ class Orchestrator:
         self.store.put(rec)
         self.log(f"#{task.number} {_LABEL[stage]}を開始しました")
 
-        run = job.wait()
+        self._job, self._stop_requested = job, False
+        try:
+            run = job.wait()
+        finally:
+            self._job = None
         outcome, reason = self._judge(stage, task, rec, workdir, before, run)
+        self._stop_requested = False
         self._finish(task, stage, rec, outcome, reason, run)
 
     # ---- 結果の判定 ----
     def _judge(self, stage: Stage, task: Task, rec: TaskRecord, workdir: Path, before: str,
                run: AgentRun) -> tuple[Outcome, str]:
+        if self._stop_requested:
+            return Outcome.NEEDS_HUMAN, "御主人様の操作で停止しました。内容を確認して、再開する場合は Ready に戻してください"
         if run.kind == "timeout":
             return Outcome.TIMEOUT, "制限時間を超えたため、停止しました"
         if run.kind == "failed":
@@ -186,10 +238,20 @@ class Orchestrator:
         self.store.put(rec)
         self.log(f"#{task.number} {_LABEL[stage]}: {_OUTCOME_LABEL[outcome]} → {decision.status.value}")
         if decision.status is Status.READY_MERGE:
+            self._mark_ready(task, rec)
             self.notifier.notify_human_wait(task.number, "merge", reason)
         elif decision.status is Status.BLOCKED:
             kind = "requirement" if outcome is Outcome.NEEDS_HUMAN else "environment"
             self.notifier.notify_human_wait(task.number, kind, reason)
+
+    def _mark_ready(self, task: Task, rec: TaskRecord) -> None:
+        """マージ判断に入ったら、下書き PR をレビュー可能にする。失敗しても止めず、ログに残す。"""
+        if not rec.pr_url:
+            return
+        try:
+            self.tracker.mark_pr_ready(rec.pr_url)
+        except Exception as e:  # noqa: BLE001
+            self.log(f"#{task.number} の PR をレビュー可能にできませんでした(手動で確認してください): {e}")
 
     def _update_status(self, task: Task, status: Status) -> None:
         """Status を更新する。一時的な失敗に備えて数回やり直す。"""
