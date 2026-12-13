@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal, Protocol
 
-from .status import Status
+from .status import Stage, Status
 from .store import TaskRecord
 
 
@@ -47,8 +47,8 @@ class AgentJob(Protocol):
 
 
 class Agent(Protocol):
-    def launch(self, prompt: str, cwd: Path, timeout_seconds: int) -> AgentJob:
-        """AI を起動する。起動できなければ StartFailed を投げる。"""
+    def launch(self, stage: Stage, prompt: str, cwd: Path, timeout_seconds: int) -> AgentJob:
+        """工程に応じて AI を起動する。起動できなければ StartFailed を投げる。"""
 
 
 class Tracker(Protocol):

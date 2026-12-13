@@ -70,7 +70,7 @@ class FakeAgent:
     def __init__(self, runs):
         self.runs, self.prompts, self.jobs, self.fail = list(runs), [], [], False
 
-    def launch(self, prompt, cwd, timeout_seconds):
+    def launch(self, stage, prompt, cwd, timeout_seconds):
         if self.fail:
             raise StartFailed("codex が見つかりません")
         self.prompts.append(prompt)
