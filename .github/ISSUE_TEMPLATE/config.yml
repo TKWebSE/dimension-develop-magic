@@ -1,0 +1,2 @@
+# 白紙の Issue を作らせず、入力フォームを使わせる。
+blank_issues_enabled: false

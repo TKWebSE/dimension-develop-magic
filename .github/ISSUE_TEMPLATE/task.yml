@@ -1,0 +1,48 @@
+# AI に任せる作業用の Issue の入力フォーム。
+# 欄の意味と書き方の例は docs/issue-template.md にある。
+name: 作業(AI に任せる)
+description: 実装・テスト・レビューを AI に任せる作業を書く
+title: "[分類] やることを一文で"
+body:
+  - type: textarea
+    id: purpose
+    attributes:
+      label: 目的
+      description: なぜやるのか。何ができるようになるのか。1〜3行。
+    validations:
+      required: true
+  - type: textarea
+    id: tasks
+    attributes:
+      label: やること
+      description: 実装する内容を、箇条書きで具体的に。
+    validations:
+      required: true
+  - type: textarea
+    id: done
+    attributes:
+      label: 完了条件
+      description: 何が確認できたら完了か。テストで確かめられる形で。
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: 触らない範囲
+      description: 変更してはいけないファイル・機能。なければ「なし」。
+    validations:
+      required: false
+  - type: textarea
+    id: depends
+    attributes:
+      label: 依存する Issue
+      description: 先に終わっている必要がある Issue 番号（例 #3 #4）。なければ「なし」。
+    validations:
+      required: false
+  - type: textarea
+    id: notes
+    attributes:
+      label: 備考
+      description: 参考リンク、決まっていないこと、AI に伝えたい注意。
+    validations:
+      required: false
