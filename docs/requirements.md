@@ -9,7 +9,7 @@ WindowsアプリがGitHub Projectsのステータスを定期的に読み、工�
 
 ## 画面
 黒と金を基調にした、高級感のあるGUI。メイン画面は日本語。色だけに頼らず、ラベルとアイコンも使う。
-画面案：https://claude.ai/artifact/DuNEHXCeGe3pgJBUdM5gYf
+画面案：https://claude.ai/artifact/DuNEHXCeGe3pgJBUdM5gYf（ファイルは `docs/ui/`）
 - 上：見出し「DIMENSION DEVELOP MAGIC」（副題「異次元を作り出す魔術」）、大きな監視ON/OFF、GitHub接続状態、最終確認時刻、次の確認までの秒数。
 - 中央：魔法陣の上で回って光るクリスタル。
 - 左：Issue一覧。リポジトリ・番号・タイトル・工程・今のボールの持ち主・PR・各実行時間を表示。

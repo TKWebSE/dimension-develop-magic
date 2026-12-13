@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><title>開発ハーネス</title><script src="./support.js"></script></head>
+<body><x-dc>
+<helmet><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Shippori+Mincho:wght@500;700&display=swap"><style>body{margin:0;background:#08070B}
+h1,h2{font-family:'Cormorant Garamond','Shippori Mincho',serif;font-weight:600;letter-spacing:.14em;color:#E9D5A1}
+/* クリスタル: 6面×上下の3D。ゆっくり回して重厚感を出す */
+.gem{position:relative;width:70px;height:234px;transform-style:preserve-3d;animation:spin 16s linear infinite}
+.gem i{position:absolute;left:0;width:70px;height:117px;background:linear-gradient(165deg,#FFFDF5E6,var(--c) 30%,#14101FF2 72%,#E9D5A1B3)}
+.gem i:nth-child(odd){background:linear-gradient(200deg,#14101FF2,var(--c) 55%,#FFFFFFD9 62%,#2A2140E6)}
+.gem .t{top:0;clip-path:polygon(50% 0,100% 100%,0 100%);transform-origin:50% 100%;transform:rotateY(var(--a)) translateZ(60.6px) rotateX(31.2deg)}
+.gem .b{top:117px;clip-path:polygon(0 0,100% 0,50% 100%);transform-origin:50% 0;transform:rotateY(var(--a)) translateZ(60.6px) rotateX(-31.2deg)}
+.float{animation:float 6s ease-in-out infinite alternate}
+.halo{position:absolute;width:300px;height:420px;border-radius:50%;background:radial-gradient(closest-side,var(--c),transparent);animation:pulse 5s ease-in-out infinite}
+/* 魔法陣: 背後と足元の二つ */
+.circle{position:absolute;fill:none;stroke:#D4AF6A;filter:drop-shadow(0 0 6px var(--c))}
+.circle text{fill:#E9D5A1;stroke:none;font:600 15px 'Cormorant Garamond',serif;letter-spacing:5px}
+.back{width:400px;height:400px;animation:turn 90s linear infinite}
+.floor{width:420px;height:420px;animation:floor 40s linear infinite}
+@keyframes spin{from{transform:rotateX(-8deg) rotateY(0)}to{transform:rotateX(-8deg) rotateY(360deg)}}
+@keyframes float{to{translate:0 -14px}}
+@keyframes pulse{50%{scale:.88}}
+@keyframes turn{to{transform:rotate(-360deg)}}
+@keyframes floor{from{transform:translateY(150px) rotateX(74deg) rotate(0)}to{transform:translateY(150px) rotateX(74deg) rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.gem,.float,.halo,.back,.floor{animation:none}}</style></helmet>
+<div style="min-height:800px;box-sizing:border-box;padding:28px;display:flex;flex-direction:column;gap:20px;background:#08070B;color:#EDE8DC;font-family:'Shippori Mincho',serif;font-size:14px">
+<header style="display:flex;flex-wrap:wrap;align-items:center;gap:24px">
+<h1 style="margin:0;flex:1 1 100%;text-align:center;font-size:34px;letter-spacing:.24em;background:linear-gradient(180deg,#FFF6D8,#D4AF6A 55%,#8A6A2F);-webkit-background-clip:text;background-clip:text;color:transparent">DIMENSION DEVELOP MAGIC<div style="font-size:12px;letter-spacing:.8em;color:#9C9482">✦ 異次元を作り出す魔術 ✦</div></h1>
+<span style="color:#4ADE80">● GitHub 接続中</span><span style="color:#9C9482">最終確認 10:42:10 ・ 次まで 18秒</span>
+<button onClick="{{toggle}}" style="height:48px;padding:0 24px;border:0;border-radius:2px;cursor:pointer;background:transparent;border:1px solid {{c}};box-shadow:0 0 18px -6px {{c}};color:#F5EBD0;letter-spacing:.12em;font:700 14px Inter,'Noto Sans JP',sans-serif">⏻ {{label}}</button>
+<button onClick="{{toWait}}" style="height:48px;padding:0 14px;cursor:pointer;background:transparent;border:1px solid #A855F788;border-radius:2px;color:#EDE8DC;font:500 12px 'Shippori Mincho',serif">人間待ち</button><button onClick="{{toErr}}" style="height:48px;padding:0 14px;cursor:pointer;background:transparent;border:1px solid #C8102E88;border-radius:2px;color:#EDE8DC;font:500 12px 'Shippori Mincho',serif">エラー</button><button onClick="{{toRun}}" style="height:48px;padding:0 14px;cursor:pointer;background:transparent;border:1px solid #3B82F688;border-radius:2px;color:#EDE8DC;font:500 12px 'Shippori Mincho',serif">進行中</button><button onClick="{{toNone}}" style="height:48px;padding:0 14px;cursor:pointer;background:transparent;border:1px solid #34D39988;border-radius:2px;color:#EDE8DC;font:500 12px 'Shippori Mincho',serif">Issueなし</button>
+</header>
+<main style="display:flex;flex-wrap:wrap;gap:20px;flex:1">
+<section style="background:#100E15;border:1px solid #D4AF6A40;border-radius:6px;padding:20px;flex:1 1 0;min-width:300px"><h2 style="margin:0 0 12px;font-size:17px">Issue</h2>
+<sc-if value="{{empty}}" hint-placeholder-val="{{false}}"><p style="color:#9C9482">対象の Issue はありません</p></sc-if>
+<sc-for list="{{rows}}" as="r" hint-placeholder-count="4"><div style="display:grid;grid-template-columns:32px 1fr auto;gap:8px 12px;padding:14px 8px;border-bottom:1px solid #D4AF6A22"><span style="color:#9C9482">{{r.n}}</span><span>{{r.title}}</span><span style="color:{{r.color}};font-size:12px;font-weight:700">{{r.status}}</span><span style="grid-column:2;font-size:12px;color:#9C9482">{{r.who}}</span><span style="grid-column:3;justify-self:end;font-size:12px;color:#E9D5A1;font-variant-numeric:tabular-nums">⏱ {{r.time}}</span></div></sc-for>
+</section>
+<div role="img" aria-label="魔法陣の上で回るクリスタル" style="--c:{{c}};flex:0 0 360px;position:relative;min-height:440px;display:flex;align-items:center;justify-content:center">
+<svg class="circle back" viewBox="0 0 400 400" style="animation-play-state:{{play}};opacity:{{dim}}"><g id="mc"><circle cx="200" cy="200" r="196" stroke-width="2"/><circle cx="200" cy="200" r="188"/><path id="ring" d="M200 34a166 166 0 1 1-.1 0"/><text><textPath href="#ring" textLength="1030">DIMENSION ✦ DEVELOP ✦ MAGIC ✦ DIMENSION ✦ DEVELOP ✦ MAGIC ✦</textPath></text><circle cx="200" cy="200" r="148" stroke-width="2"/><path d="M200 52L328 274H72ZM200 348L72 126H328Z"/><circle cx="200" cy="200" r="74"/><circle cx="200" cy="200" r="66" stroke-dasharray="2 8"/><g fill="#08070B"><circle cx="200" cy="52" r="13"/><circle cx="328" cy="126" r="13"/><circle cx="328" cy="274" r="13"/><circle cx="200" cy="348" r="13"/><circle cx="72" cy="274" r="13"/><circle cx="72" cy="126" r="13"/></g></g></svg>
+<svg class="circle floor" viewBox="0 0 400 400" style="animation-play-state:{{play}};opacity:{{lit}}"><use href="#mc"/></svg>
+<div class="halo" style="animation-play-state:{{play}};opacity:{{glow}}"></div>
+<div class="float" style="animation-play-state:{{play}};position:relative"><div style="transform:scale(1.35);perspective:700px;filter:drop-shadow(0 0 5px #FFF4D6) drop-shadow(0 0 34px var(--c))"><div class="gem" style="animation-play-state:{{play}}"><i class="t" style="--a:0deg"></i><i class="t" style="--a:60deg"></i><i class="t" style="--a:120deg"></i><i class="t" style="--a:180deg"></i><i class="t" style="--a:240deg"></i><i class="t" style="--a:300deg"></i><i class="b" style="--a:0deg"></i><i class="b" style="--a:60deg"></i><i class="b" style="--a:120deg"></i><i class="b" style="--a:180deg"></i><i class="b" style="--a:240deg"></i><i class="b" style="--a:300deg"></i></div></div></div>
+</div>
+<aside style="background:#100E15;border:1px solid #D4AF6A40;border-radius:6px;padding:20px;flex:1 1 0;min-width:300px;display:flex;flex-direction:column;gap:14px">
+<span style="color:{{accent}};font-weight:700">{{head}}</span><h2 style="margin:0;font-size:22px">{{title}}</h2><div style="line-height:1.9">{{note}}</div>
+<sc-if value="{{action}}" hint-placeholder-val="{{true}}"><button style="margin-top:auto;height:48px;border:0;border-radius:2px;letter-spacing:.12em;background:linear-gradient(135deg,#F1DFAE,#B8914A);color:#1A1408;font:700 14px 'Shippori Mincho',serif">{{action}}</button></sc-if>
+</aside>
+</main>
+<section style="background:#100E15;border:1px solid #D4AF6A40;border-radius:6px;padding:16px 20px"><span style="color:#9C9482">ログ　</span>{{log}}</section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":800}}'>
+class Component extends DCLogic {
+// 監視のON/OFFと、見本として切り替える状況
+state = { on: true, demo: 'wait' };
+renderVals() {
+const { on, demo } = this.state;
+const R = (n, title, status, color, who, time) => ({ n, title, status, color, who, time });
+const run = R('#12', '設定画面を追加', '▶ 実装中', '#60A5FA', 'Codex', '12分34秒');
+const test = R('#10', 'ログの保存', '▶ テスト中', '#60A5FA', 'Codex', '8分02秒');
+const wait = R('#11', '通知の重複を防ぐ', '⏸ 人間待ち', '#C084FC', 'あなた', '24分10秒');
+const err = R('#13', '起動処理の修正', '✕ エラー', '#F0364F', 'Codex', '60分00秒');
+const done = R('#9', '監視のON/OFF', '✓ 完了', '#34D399', '—', '31分47秒');
+const views = {
+wait: { rows: [run, wait, test, done], head: '⏸ 人間待ち', title: '#11 通知の重複を防ぐ', note: 'テストとレビューは合格しました。差分を確認してマージを判断してください。', action: 'PRを開く ↗', log: '#11 を人間待ちに変更し、通知しました' },
+err: { rows: [err, run, wait, done], head: '✕ エラー', title: '#13 起動処理の修正', note: '制限時間を超えたため停止しました。ログを確認してください。', action: 'ログを開く', log: '#13 が制限時間を超えました' },
+run: { rows: [run, test, done], head: '▶ 進行中', title: '#12 設定画面を追加', note: 'Codex が実装しています。', action: '', log: '#12 の実装を開始しました' },
+none: { rows: [], head: '✓ 待機中', title: 'Issue はありません', note: '次の確認を待っています。', action: '', log: '対象の Issue はありません' }
+};
+// クリスタルの色: エラー(血の赤) > 人間待ち(紫) > 進行中(青) > なし(緑)
+const colors = { err: '#B3001B', wait: '#9333EA', run: '#2563EB', none: '#10B981' };
+const c = on ? colors[demo] : '#6B6875';
+const to = (d) => () => this.setState({ demo: d });
+return {
+...views[demo], c, accent: c === '#B3001B' ? '#F0364F' : c, empty: demo === 'none',
+label: on ? '監視 ON' : '監視 OFF', play: on ? 'running' : 'paused',
+glow: on ? 0.5 : 0.08, dim: on ? 0.35 : 0.12, lit: on ? 1 : 0.25,
+toggle: () => this.setState({ on: !on }),
+toWait: to('wait'), toErr: to('err'), toRun: to('run'), toNone: to('none')
+};
+}
+}
+</script></body></html>
