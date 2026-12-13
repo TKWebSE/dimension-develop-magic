@@ -17,6 +17,7 @@ class TaskRecord:
     head: str = ""                # 実装で作った最新のコミット
     tested_commit: str = ""       # テストに合格したコミット(レビューは同じコミットを見る)
     pr_url: str = ""
+    blocked: bool = False         # Blocked にした(人が待ち状態へ戻したら、やり直し回数を数え直す)
     error: bool = False           # エラーで止まっているか(クリスタルの赤)
     note: str = ""                # 画面に出す理由・留意点
 

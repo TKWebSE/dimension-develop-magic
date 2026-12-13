@@ -287,3 +287,18 @@ def test_comment_names_the_agent_and_stage():
     ag.label = lambda stage: "Claude Code"
     o.tick()
     assert "**Claude Code**（テスト担当）です" in tr.comments[0][1]
+
+
+def test_human_requeue_after_blocked_resets_retry_count():
+    o, tr, ws, ag, nt, st = make([task()], [])
+    ag.fail = True
+    for _ in range(4):
+        o.tick()
+    assert tr.tasks[1].status is Status.BLOCKED and st.get("o/r#1").retries == 4 and st.get("o/r#1").blocked
+    # 御主人様が原因を直し、Ready に戻した
+    ag.fail = False
+    ag.runs = [ok()]
+    tr.tasks[1] = Task(**{**tr.tasks[1].__dict__, "status": Status.READY_IMPLEMENT})
+    o.tick()
+    rec = st.get("o/r#1")
+    assert tr.tasks[1].status is Status.READY_TEST and rec.retries == 0 and not rec.blocked

@@ -145,6 +145,10 @@ class Orchestrator:
     def _run(self, task: Task, stage: Stage) -> None:
         rec = self.store.get(task.key)
         self.notifier.clear(task.number)   # 人間待ちを抜けたので、次の人間待ちでまた通知できる
+        if rec.blocked:
+            # Blocked にしたものを、人が待ちへ戻した。原因は直したはずなので、やり直しの回数を数え直す
+            rec.retries, rec.blocked, rec.error = 0, False, False
+            self.store.put(rec)
         try:
             workdir = self.workspace.prepare(task)
             before = self.workspace.head(workdir)
@@ -227,6 +231,7 @@ class Orchestrator:
         rec.running_stage, rec.started_at = "", 0.0
         rec.error = outcome in _ERRORS or (decision.status is Status.BLOCKED and outcome is not Outcome.NEEDS_HUMAN)
         rec.note = reason
+        rec.blocked = decision.status is Status.BLOCKED
         # 同じ結果のコメントは重複させない(Status 更新の再試行でも 1 回だけ)
         key = f"{stage.value}-{rec.retries}-{outcome.value}-{rec.head[:7]}"
         try:
