@@ -92,6 +92,12 @@ def _known_location(name: str) -> str | None:
     for parts in candidates:
         if parts[0] and (f := Path(*parts)).is_file():
             return str(f)
+    if name == "claude" and local:
+        # WinGet 版: Links の入口、または Packages 配下の実体(フォルダ名は版ごとに違うので探す)
+        winget = Path(local) / "Microsoft" / "WinGet"
+        for f in [winget / "Links" / "claude.exe", *sorted(winget.glob("Packages/Anthropic.ClaudeCode_*/claude.exe"))]:
+            if f.is_file():
+                return str(f)
     return None
 
 
