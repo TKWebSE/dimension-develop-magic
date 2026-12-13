@@ -49,7 +49,7 @@ def test_error_item_turns_crystal_red():
 
 def test_private_provider_is_not_public():
     # pywebview は公開メソッド・属性を JS へ出す。内部の provider は出さない名前であること
-    assert [n for n in dir(Api) if not n.startswith("_")] == ["check_environment", "get_settings", "get_state", "open_link", "save_settings", "set_monitor", "stop_running"]
+    assert [n for n in dir(Api) if not n.startswith("_")] == ["check_environment", "check_now", "get_settings", "get_state", "open_link", "save_settings", "set_monitor", "stop_running"]
 
 
 def test_open_link_allows_only_github_https():
@@ -77,3 +77,18 @@ def test_stop_running_calls_controller():
         def stop_running(self): C.stopped += 1; return True
     Api(controller=C()).stop_running()
     assert C.stopped == 1
+
+
+def test_check_now_calls_controller_only_when_on():
+    class C:
+        woke = 0
+        def start(self): pass
+        def stop(self): pass
+        def stop_running(self): return False
+        def check_now(self): C.woke += 1
+    api = Api(controller=C())
+    api.check_now()
+    assert C.woke == 0          # 監視が OFF のときは何もしない
+    api.set_monitor(True)
+    api.check_now()
+    assert C.woke == 1

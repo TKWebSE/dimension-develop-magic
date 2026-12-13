@@ -20,7 +20,7 @@ from .snapshot import Snapshot, ViewItem
 from .status import (RUNNING, Stage, Status, is_human_wait, stage_of_running, stage_of_waiting,
                      time_limit_seconds)
 from .store import TaskRecord
-from .workflow import Outcome, decide
+from .workflow import MAX_RETRIES, Outcome, decide
 
 _LABEL = {Stage.IMPLEMENT: "実装", Stage.TEST: "テスト", Stage.REVIEW: "レビュー"}
 _OUTCOME_LABEL = {
@@ -46,12 +46,14 @@ class Orchestrator:
     def __init__(self, tracker: Tracker, workspace: Workspace, agent: Agent, notifier: Notifier,
                  store: Store, clock: Callable[[], float] = time.time,
                  sleep: Callable[[float], None] = time.sleep, interval: float = 30.0,
-                 parallel: bool = False):
+                 parallel: bool = False, idle_interval: float | None = None):
         self.tracker, self.workspace, self.agent = tracker, workspace, agent
         self.notifier, self.store = notifier, store
         self._clock, self._sleep, self._interval = clock, sleep, interval
         self._checked_at, self._conn_error = 0.0, ""
         self._parallel = parallel
+        # 待ちも実行中も無いときの確認間隔。呼び出し回数を節約するため、通常の間隔より長くする
+        self._idle_interval = idle_interval if idle_interval is not None else interval * 4
         self._lock = threading.Lock()     # 下の 3 つと _tasks を、複数の作業スレッドから守る
         self._jobs: dict[Stage, object] = {}   # 工程ごとの実行中の AI(停止操作用)
         self._stopped: set[Stage] = set()      # 御主人様が停止を押した工程
@@ -86,7 +88,7 @@ class Orchestrator:
         done = sorted((i for i in items if i.status is Status.DONE), key=lambda i: -i.number)[:_DONE_SHOWN]
         rest = sorted((i for i in items if i.status is not Status.DONE), key=lambda i: -i.number)
         return Snapshot(items=rest + done, log=list(self._log)[::-1], checked_at=self._checked_at,
-                        interval=self._interval, conn_error=self._conn_error, can_stop=bool(self._jobs))
+                        interval=self.next_wait(), conn_error=self._conn_error, can_stop=bool(self._jobs))
 
     # ---- 起動時の復旧 ----
     def recover(self) -> None:
@@ -114,6 +116,15 @@ class Orchestrator:
             job.kill()
         return bool(running)
 
+    def next_wait(self) -> float:
+        """次の確認までの秒数。待ち・実行中の作業があれば通常の間隔、何も無ければ長めにあける。
+
+        すぐ確認したいときは、画面の「今すぐ確認」で待たずに確認できる。
+        """
+        busy = bool(self._jobs) or any(
+            t.status and (stage_of_waiting(t.status) or stage_of_running(t.status)) for t in self._tasks)
+        return self._interval if busy else max(self._interval, self._idle_interval)
+
     def _load(self) -> None:
         """Project を読み直す。通信の成否と時刻を、画面の接続状態のために覚える。"""
         try:
@@ -122,6 +133,20 @@ class Orchestrator:
             self._conn_error = str(e)[:200] or "接続できません"
             raise
         self._conn_error, self._checked_at = "", self._clock()
+        self._clear_returned()
+
+    def _clear_returned(self) -> None:
+        """Blocked にした Issue を、人が待ちへ戻したら、すぐに赤い表示とやり直し回数を消す。
+
+        AI が動き始めるのを待たずに消すことで、画面に前回の失敗が残らないようにする。
+        """
+        for t in self._tasks:
+            if not (t.status and stage_of_waiting(t.status)):
+                continue
+            rec = self.store.get(t.key)
+            if rec.blocked or rec.retries > MAX_RETRIES:
+                rec.retries, rec.blocked, rec.error, rec.note = 0, False, False, ""
+                self.store.put(rec)
 
     def _confirm_merges(self) -> None:
         """マージ待ちの PR が実際にマージされたかを確かめ、確認できたら Done にする(AI は使わない)。"""
@@ -197,7 +222,7 @@ class Orchestrator:
     def _run(self, task: Task, stage: Stage) -> None:
         rec = self.store.get(task.key)
         self.notifier.clear(task.number)   # 人間待ちを抜けたので、次の人間待ちでまた通知できる
-        if rec.blocked:
+        if rec.blocked or rec.retries > MAX_RETRIES:
             # Blocked にしたものを、人が待ちへ戻した。原因は直したはずなので、やり直しの回数を数え直す
             rec.retries, rec.blocked, rec.error = 0, False, False
             self.store.put(rec)

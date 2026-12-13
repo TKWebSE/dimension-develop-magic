@@ -12,6 +12,7 @@ from dimension_magic.integrations.doctor import default_run
 from dimension_magic.integrations.process import launch_process, resolve_command
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="シェルスクリプトの偽コマンドは Windows では起動できない")
 def test_resolves_through_path(tmp_path: Path, monkeypatch):
     tool = tmp_path / "dm_fake_tool"
     tool.write_text("#!/bin/sh\ncat\n", encoding="utf-8")
@@ -71,4 +72,6 @@ def test_finds_winget_claude(monkeypatch, tmp_path: Path):
     monkeypatch.setattr(process.shutil, "which", lambda name: None)
     monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
     monkeypatch.setenv("APPDATA", str(tmp_path / "none"))
+    # 実機に claude が入っていても影響されないよう、ホームも空のフォルダにする
+    monkeypatch.setattr(process.Path, "home", classmethod(lambda cls: tmp_path / "home"))
     assert resolve_command(("claude", "-p"))[0] == str(exe)
