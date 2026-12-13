@@ -14,8 +14,9 @@ PACKAGES = [
 ]
 
 
-def test_main_returns_zero():
-    # 起動口が正常終了(0)を返すこと
+def test_main_returns_zero(monkeypatch):
+    # 起動口が正常終了(0)を返すこと。テストでは本物の画面を開かず、偽の run に差し替える
+    monkeypatch.setattr("dimension_magic.main.run", lambda: 0)
     assert main() == 0
 
 
