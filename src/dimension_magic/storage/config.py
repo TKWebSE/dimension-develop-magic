@@ -17,3 +17,13 @@ class Config:
     repos: tuple[str, ...] = ("TKWebSE/dimension-develop-magic",)
     interval_seconds: float = 30.0
     base_dir: Path = field(default_factory=data_dir)
+    # 工程ごとに使う AI(codex / claude)。既定は全工程 Codex。環境変数 DM_AGENTS で変えられる
+    # 例: DM_AGENTS=implement=codex,test=claude,review=claude
+    agents: dict[str, str] = field(default_factory=lambda: {"implement": "codex", "test": "codex", "review": "codex"})
+
+
+def agents_from_env(default: dict[str, str]) -> dict[str, str]:
+    """環境変数 DM_AGENTS があれば、指定した工程だけ上書きする。"""
+    from dimension_magic.integrations.registry import parse_assignment
+    text = os.environ.get("DM_AGENTS", "")
+    return {**default, **parse_assignment(text)} if text.strip() else dict(default)

@@ -4,12 +4,12 @@ from dimension_magic.core.orchestrator import Orchestrator
 from dimension_magic.core.store import MemoryStore
 from dimension_magic.gui.api import Api
 from dimension_magic.gui.app import run
-from dimension_magic.integrations.codex.agent import CodexAgent
 from dimension_magic.integrations.git.workspace import GitWorkspace
 from dimension_magic.integrations.github.client import GitHubClient
 from dimension_magic.integrations.github.tracker import GitHubTracker
 from dimension_magic.integrations.notify.toast import Notifier
-from dimension_magic.storage.config import Config
+from dimension_magic.integrations.registry import build_router
+from dimension_magic.storage.config import Config, agents_from_env
 from dimension_magic.storage.json_store import JsonStore
 
 
@@ -18,7 +18,7 @@ def build_api(config: Config | None = None) -> Api:
     cfg = config or Config()
     client = GitHubClient(cfg.owner, cfg.project_number, set(cfg.repos))
     orch = Orchestrator(
-        GitHubTracker(client), GitWorkspace(cfg.base_dir / "work"), CodexAgent(), Notifier(),
+        GitHubTracker(client), GitWorkspace(cfg.base_dir / "work"), build_router(agents_from_env(cfg.agents)), Notifier(),
         JsonStore(cfg.base_dir / "records.json"),
     )
     return Api(orch.snapshot, Monitor(orch, cfg.interval_seconds))

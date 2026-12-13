@@ -5,7 +5,7 @@
 ## 何を作るか
 Symphony風の仕組みを内製した、自宅Windows PC用のデスクトップアプリ。
 GitHub ActionsやセルフホストランナーをAIの起動に使わない。
-WindowsアプリがGitHub Projectsのステータスを定期的に読み、工程に応じてローカルのCodex CLIを起動する（第1版はCodexのみ）。
+WindowsアプリがGitHub Projectsのステータスを定期的に読み、工程に応じてローカルのCodex CLIを起動する（Codex と Claude Code に対応。工程ごとに使うAIを選べる）。
 
 ## 画面
 黒と金を基調にした、高級感のあるGUI。メイン画面は日本語。色だけに頼らず、ラベルとアイコンも使う。
@@ -92,6 +92,13 @@ commit: 対象コミット
 - 起動時に実行中のまま残ったIssueは、やり直しに数えて待ちへ戻す
 - 作業フォルダは `%LOCALAPPDATA%\DimensionDevelopMagic\work\` 配下、記録は同 `records.json`。ブランチは `agent/issue-<番号>`、PRは下書きで作り、マージは人が行う
 
+## AIの呼び分け
+- 実装・テスト・レビューの各工程に、使うAI（`codex` / `claude`）を割り当てる。既定は全工程 `codex`
+- 変えるときは環境変数 `DM_AGENTS` に、例: `implement=codex,test=claude,review=claude` と指定する（書いた工程だけ上書き）
+- 割り当てのない工程や知らないAI名は、起動失敗として扱う。別のAIへ勝手に切り替えない
+- Claude Code は実装だけ編集を許可し、テスト・レビューは読み取り専用（plan）。許可の妥当さは運用して調整する
+- 新しいAIを足すときは `integrations` に置き、`core` は変えない
+
 ## 外部からの入力
 外部からの入力は許可しない。本人と AI が作成した Issue・コメント・PR だけを扱う。
 
@@ -113,6 +120,7 @@ src/dimension_magic/
 └─ integrations/    外部との接続
    ├─ github/       Project・Issue・コメント
    ├─ codex/        Codex の起動
+   ├─ claude/       Claude Code の起動
    └─ notify/       Windows 通知
 tests/
 ```

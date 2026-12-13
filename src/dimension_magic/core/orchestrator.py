@@ -107,7 +107,7 @@ class Orchestrator:
             self._finish(task, stage, rec, Outcome.START_FAILED, f"作業フォルダを用意できませんでした: {e}")
             return
         try:
-            job = self.agent.launch(build_prompt(stage, task), workdir, time_limit_seconds(stage))
+            job = self.agent.launch(stage, build_prompt(stage, task), workdir, time_limit_seconds(stage))
         except StartFailed as e:
             self._finish(task, stage, rec, Outcome.START_FAILED, f"AI を起動できませんでした: {e}")
             return
