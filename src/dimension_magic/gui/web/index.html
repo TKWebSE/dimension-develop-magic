@@ -385,7 +385,7 @@ function render() {
   const log = document.getElementById("log"); log.replaceChildren(el("span", "", "ログ　"));
   for (const l of state.log) log.append(el("div", "", l));
 }
-let stateAt = Date.now();   // 状態を受け取った時刻。実行中の秒数を、次に受け取るまで 1 秒ずつ進めるために使う
+// stateAt: 状態を受け取った時刻。実行中の秒数を、次に受け取るまで 1 秒ずつ進めるために使う
 // 実行中の秒数の表示を、1 秒ごとに書き換えられるよう印を付ける(画面全体は作り直さない)
 const live = (node, number, prefix) => { node.dataset.live = number; node.dataset.prefix = prefix; return node; };
 function renderTimes() {
