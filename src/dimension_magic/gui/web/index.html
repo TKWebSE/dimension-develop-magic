@@ -29,11 +29,33 @@ main{display:flex;flex-wrap:wrap;gap:20px;flex:1}
 .row{display:grid;grid-template-columns:40px 1fr auto;gap:2px 12px;padding:12px 8px;border-bottom:1px solid #D4AF6A22;cursor:pointer}
 .row.sel{background:#D4AF6A14}
 .row .no{color:var(--mute)}.row .sub{grid-column:2;font-size:12px;color:var(--mute)}
-.row .st{font-size:12px;font-weight:700}.row .tm{grid-column:3;justify-self:end;font-size:12px;color:#E9D5A1;font-variant-numeric:tabular-nums}
-.k-err .st{color:#F0364F}.k-wait .st{color:#C084FC}.k-run .st{color:#60A5FA}.k-done .st{color:#34D399}.k-idle .st{color:var(--mute)}
+.k-err{--c:#B3001B}.k-wait{--c:#9333EA}.k-run{--c:#2563EB}.k-done{--c:#10B981}
+.row>*{min-width:0}
+.row .sub{white-space:nowrap}
+.row .pill small{display:none}   /* 一覧は日本語だけ。英語の名前は右の詳細に出す */
+.row .ttl{font-weight:600;letter-spacing:.04em}
+.row .tm{grid-column:3;justify-self:end;font-size:12px;color:#E9D5A1;font-variant-numeric:tabular-nums}
+/* 状態のバッジ(色だけに頼らず、絵文字と日本語の名前も付ける) */
+.pill{display:inline-flex;align-items:center;gap:6px;padding:2px 12px;border-radius:999px;font-size:12px;font-weight:700;
+      letter-spacing:.06em;border:1px solid currentColor;background:color-mix(in srgb,currentColor 14%,transparent);white-space:nowrap}
+.pill small{font-weight:400;opacity:.7;letter-spacing:.02em}
+.k-err .pill{color:#F0364F}.k-wait .pill{color:#C084FC}.k-run .pill{color:#60A5FA}.k-done .pill{color:#34D399}.k-idle .pill{color:var(--mute)}
+.k-run .pill .ico{animation:blink 1.6s ease-in-out infinite}
+@keyframes blink{50%{opacity:.35}}
+/* 進み具合(実装→テスト→レビュー→マージ) */
+.track{display:flex;align-items:center;gap:4px;font-size:11px;color:var(--mute)}
+.track i{width:26px;height:4px;border-radius:2px;background:#D4AF6A26}
+.track i.on{background:var(--gold)}.track i.now{background:var(--c);box-shadow:0 0 8px var(--c)}
+.track b{font-weight:400;margin-left:6px}
+.steps{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+.steps span{padding:2px 10px;border:1px solid #D4AF6A40;border-radius:4px;font-size:12px;color:var(--mute)}
+.steps span.on{color:#F5EBD0;border-color:var(--gold);background:#D4AF6A1F}
+.steps span.now{color:#fff;border-color:var(--c);box-shadow:0 0 10px -2px var(--c)}
+.note{padding:10px 14px;border-left:3px solid var(--c);background:#D4AF6A0F;border-radius:0 4px 4px 0}
 .empty{color:var(--mute)}
 aside{display:flex;flex-direction:column;gap:12px}
 aside .head{font-weight:700}
+aside h2{margin-top:4px}
 .log{background:var(--card);border:1px solid #D4AF6A40;border-radius:6px;padding:16px 20px;color:var(--mute)}
 .log div{white-space:pre-wrap}
 /* 中央のクリスタルと魔法陣 */
@@ -94,9 +116,37 @@ for (const k of ["t", "b"]) for (let a = 0; a < 360; a += 60) {
 }
 // ブラウザで直接開いたとき用の見本(本番は Python の get_state を使う)
 const DEMO = {on: true, demo: true, crystal: "wait", log: ["見本データです"], items: [
+  {number: 9, title: "監視のON/OFF", status: "Done", kind: "done", who: "", seconds: 1907, note: ""},
   {number: 11, title: "通知の重複を防ぐ", status: "Ready to merge", kind: "wait", who: "御主人様", seconds: 1450, note: "差分を確認してマージを判断してください。"},
   {number: 12, title: "設定画面を追加", status: "Implementation", kind: "run", who: "Codex", seconds: 754, note: ""}]};
-const HEAD = {err: "✕ エラー", wait: "⏸ 人間待ち", run: "▶ 進行中", done: "✓ 完了", idle: "・ 待機"};
+// Status の表示(絵文字・日本語名・進み具合)。名前そのものは GitHub の Status と同じで、英語は小さく添える
+const SV = {
+  "Backlog": ["📥", "未着手", -1], "Ready for implementation": ["🕒", "実装待ち", 0], "Implementation": ["🛠️", "実装中", 0],
+  "Ready for testing": ["🕒", "テスト待ち", 1], "Testing": ["🧪", "テスト中", 1],
+  "Ready for review": ["🕒", "レビュー待ち", 2], "Review": ["🔍", "レビュー中", 2],
+  "Ready to merge": ["🔔", "マージ待ち", 3], "Done": ["✅", "完了", 4],
+  "Not planned": ["🚫", "対応しない", -1], "Blocked": ["⛔", "要対応", -1],
+};
+const STEPS = ["実装", "テスト", "レビュー", "マージ"];
+const HEAD = {err: "⛔ エラーで止まっています", wait: "🔔 御主人様の番です", run: "⚙️ Codex が作業中です", done: "✅ 完了しました", idle: "🕒 順番を待っています"};
+const sv = s => SV[s] || ["❔", s, -1];
+// 状態バッジ。進行中は絵文字が点滅する
+function pill(i) {
+  const [ico, jp] = sv(i.status), p = el("span", "pill");
+  p.append(el("span", "ico", ico), el("span", "", jp), el("small", "", i.status));
+  return p;
+}
+// 進み具合の棒。完了は全部、実行中の工程は色付き、待ちは手前までを点灯
+function track(i, withNames) {
+  const n = sv(i.status)[2], t = el("div", "track"), running = i.kind === "run";
+  if (n < 0) return t;
+  STEPS.forEach((name, k) => {
+    const done = k < n || n === 4, now = k === n && n < 4;
+    t.append(el("i", done ? "on" : now ? (running || i.kind === "wait" ? "now" : "on") : ""));
+  });
+  if (withNames) t.append(el("b", "", n === 4 ? "すべて完了" : `${STEPS[n]}の段階`));
+  return t;
+}
 let state = null, selected = null;
 const api = () => window.pywebview && window.pywebview.api;
 const mmss = s => `${Math.floor(s / 60)}分${String(s % 60).padStart(2, "0")}秒`;
@@ -110,15 +160,22 @@ function render() {
   if (!state.items.length) list.append(el("p", "empty", "対象の Issue はありません"));
   for (const i of state.items) {
     const r = el("div", `row k-${i.kind}` + (i.number === selected ? " sel" : ""));
-    r.append(el("span", "no", "#" + i.number), el("span", "", i.title), el("span", "st", i.status),
-             el("span", "sub", i.who), el("span", "tm", "⏱ " + mmss(i.seconds)));
+    const sub = el("span", "sub"); sub.append(track(i, false), i.who ? el("span", "", (i.who === "Codex" ? "🤖 " : "🧑 ") + i.who) : "");
+    sub.style.display = "flex"; sub.style.gap = "14px"; sub.style.alignItems = "center";
+    r.append(el("span", "no", "#" + i.number), el("span", "ttl", i.title), pill(i), sub, el("span", "tm", "⏱ " + mmss(i.seconds)));
     r.onclick = () => { selected = i.number; render(); };
     list.append(r);
   }
   const cur = state.items.find(i => i.number === selected) || state.items.find(i => i.kind === "wait") || state.items[0];
   const d = document.getElementById("detail"); d.replaceChildren();
-  if (cur) d.append(el("div", "head k-" + cur.kind, HEAD[cur.kind] || ""), el("h2", "", `#${cur.number} ${cur.title}`),
-                    el("div", "", cur.status), el("div", "", cur.note || ""));
+  if (cur) {
+    const top = el("div", "k-" + cur.kind); top.append(pill(cur));
+    const st = el("div", "steps k-" + cur.kind), n = sv(cur.status)[2];
+    STEPS.forEach((name, k) => st.append(el("span", k < n || n === 4 ? "on" : k === n ? "now" : "", (k < n || n === 4 ? "✓ " : "") + name)));
+    d.append(el("div", "head k-" + cur.kind, HEAD[cur.kind] || ""), el("h2", "", `#${cur.number} ${cur.title}`), top, st,
+             el("div", "", `⏱ 実行時間 ${mmss(cur.seconds)}` + (cur.who ? `　担当 ${cur.who}` : "")));
+    if (cur.note) d.append(el("div", "note", cur.note));
+  }
   else d.append(el("h2", "", "Issue はありません"), el("div", "", "次の確認を待っています。"));
   const log = document.getElementById("log"); log.replaceChildren(el("span", "", "ログ　"));
   for (const l of state.log) log.append(el("div", "", l));
