@@ -92,3 +92,21 @@ def test_check_now_calls_controller_only_when_on():
     api.set_monitor(True)
     api.check_now()
     assert C.woke == 1
+
+
+def test_index_html_has_no_duplicate_top_level_declarations():
+    """画面のスクリプトで let / const / function の名前が重複すると、画面全体が動かなくなる(構文エラー)。"""
+    import re
+    from collections import Counter
+    from pathlib import Path
+    html = (Path(__file__).parent.parent / "src" / "dimension_magic" / "gui" / "web" / "index.html").read_text(encoding="utf-8")
+    script = html[html.index("<script>"):html.index("</script>")]
+    names = Counter()
+    for line in script.splitlines():
+        m = re.match(r"(?:async\s+)?(?:function\s+(\w+)|(?:let|const)\s+(\w+))", line)   # 行頭(最上位)の宣言だけ
+        if m:
+            names[m.group(1) or m.group(2)] += 1
+        m2 = re.match(r"let\s+\w+[^=]*,\s*(\w+)\s*=", line)
+        if m2:
+            names[m2.group(1)] += 1
+    assert [n for n, c in names.items() if c > 1] == []
