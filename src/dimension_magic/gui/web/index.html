@@ -13,36 +13,51 @@ body[data-crystal=run]{--c:#2563EB}
 body[data-crystal=none]{--c:#10B981}
 body[data-crystal=off]{--c:#6B6875}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.6 "Yu Mincho","Hiragino Mincho ProN","Noto Serif JP",serif}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.65 "Yu Gothic UI","Hiragino Sans","Noto Sans JP","Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
+h1,h2,.head{font-family:"Yu Mincho","Hiragino Mincho ProN","Noto Serif JP",serif}
 .wrap{min-height:100vh;padding:28px;display:flex;flex-direction:column;gap:20px}
 header{display:flex;flex-wrap:wrap;align-items:center;gap:24px;justify-content:center}
 h1{margin:0;flex:1 1 100%;text-align:center;font-size:34px;letter-spacing:.24em;font-weight:600;
    background:linear-gradient(180deg,#FFF6D8,var(--gold) 55%,#8A6A2F);-webkit-background-clip:text;background-clip:text;color:transparent}
 h1 small{display:block;font-size:12px;letter-spacing:.8em;color:var(--mute);-webkit-text-fill-color:var(--mute)}
-h2{margin:0 0 12px;font-size:17px;letter-spacing:.14em;color:#E9D5A1;font-weight:600}
+h2{margin:0 0 16px;padding-bottom:10px;font-size:17px;letter-spacing:.14em;color:#E9D5A1;font-weight:600;
+   border-bottom:1px solid transparent;border-image:linear-gradient(90deg,#D4AF6A99,#D4AF6A00) 1}
 button{font:inherit;cursor:pointer}
-#gear{height:48px;padding:0 18px;border:1px solid #D4AF6A66;border-radius:2px;background:transparent;color:#E9D5A1;letter-spacing:.1em}
 dialog{background:var(--card);color:var(--ink);border:1px solid var(--gold);border-radius:6px;padding:24px 28px;width:min(520px,92vw)}
 dialog::backdrop{background:#000000B3}
-dialog label{display:block;margin:12px 0 4px;color:#E9D5A1;font-size:13px}
+dialog label{display:block;margin:14px 0 5px;color:#E9D5A1;font-size:13px;letter-spacing:.04em}
+dialog label.chkline{display:flex;gap:8px;align-items:center}
 dialog input[type=text],dialog input[type=number],dialog textarea{width:100%;padding:8px 10px;background:#08070B;color:var(--ink);border:1px solid #D4AF6A55;border-radius:3px;font:inherit}
 dialog .hint{color:var(--mute);font-size:12px}.chk{margin:10px 0;display:grid;gap:4px;font-size:13px}.chk .ng{color:#F0364F}.chk .ok{color:#34D399}.chk .skip{color:var(--mute)}
 .dlg-msg{min-height:22px;margin-top:10px;font-weight:700}
-dialog .act{display:flex;gap:10px;justify-content:flex-end;margin-top:14px}
-dialog .act button{padding:8px 20px;border:1px solid var(--gold);border-radius:3px;background:transparent;color:#F5EBD0}
-#stop{height:48px;padding:0 20px;border:1px solid #F0364F;border-radius:2px;background:#B3001B26;color:#FFD9DE;letter-spacing:.1em}
+dialog .act{display:flex;gap:10px;justify-content:flex-end;margin-top:16px;flex-wrap:wrap}
 #stop[hidden]{display:none}
 .meta{width:100%;text-align:center;color:var(--mute);font-size:13px;display:flex;gap:18px;justify-content:center;flex-wrap:wrap}
 .meta .ng{color:#F0364F;font-weight:700}.meta .ok{color:#34D399}
-.links{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
-.links button{padding:6px 14px;border:1px solid var(--gold);border-radius:3px;background:transparent;color:#F5EBD0;letter-spacing:.06em}
-#toggle{height:48px;padding:0 24px;border:1px solid var(--c);border-radius:2px;background:transparent;color:#F5EBD0;
-        letter-spacing:.12em;box-shadow:0 0 18px -6px var(--c)}
+.links{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+.meta .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:currentColor;margin-right:7px;box-shadow:0 0 8px currentColor}
+.meta span{display:inline-flex;align-items:center}.kv{display:flex;gap:18px;margin-top:10px;color:var(--mute);font-size:13px}.kv span{display:inline-flex;align-items:center;gap:6px}
 .demo{color:var(--mute);font-size:12px}
+/* アイコン(線画の SVG)。絵文字は使わない */
+.ic{display:inline-flex;vertical-align:-3px}.ic svg{width:1.15em;height:1.15em;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+/* ボタン: 金の細い縁と暗いグラデーション。触れると光る */
+.btn{display:inline-flex;align-items:center;gap:9px;height:44px;padding:0 22px;border:1px solid transparent;border-radius:3px;
+     color:#F3E7C6;font:inherit;font-size:13px;letter-spacing:.14em;cursor:pointer;transition:box-shadow .2s,filter .2s,transform .05s;
+     background:linear-gradient(180deg,#1b1724,#0d0b12) padding-box,linear-gradient(180deg,#E9D5A1,#8A6A2F) border-box}
+.btn:hover{box-shadow:0 0 22px -6px var(--gold),inset 0 0 14px -8px var(--gold);filter:brightness(1.12)}
+.btn:active{transform:translateY(1px)}
+.btn:focus-visible{outline:2px solid #FFF1C7;outline-offset:3px}
+.btn.sm{height:34px;padding:0 16px;font-size:12px;letter-spacing:.1em}
+.btn.danger{color:#FFD9DE;background:linear-gradient(180deg,#2a0d14,#12070a) padding-box,linear-gradient(180deg,#F0364F,#7A0C1B) border-box}
+.btn.danger:hover{box-shadow:0 0 22px -6px #F0364F}
+.btn.big{height:54px;padding:0 34px;font-size:15px;letter-spacing:.2em;
+         background:linear-gradient(180deg,#1b1724,#0d0b12) padding-box,linear-gradient(180deg,var(--c),#00000000 140%) border-box;box-shadow:0 0 26px -8px var(--c)}
+.btn[hidden]{display:none}
 main{display:flex;flex-wrap:wrap;gap:20px;flex:1}
-.card{background:var(--card);border:1px solid #D4AF6A40;border-radius:6px;padding:20px;flex:1 1 0;min-width:300px}
+.card{background:linear-gradient(180deg,#15121c,#0c0a11);border:1px solid #D4AF6A40;border-radius:8px;padding:22px;flex:1 1 0;min-width:300px;
+      box-shadow:inset 0 1px 0 #D4AF6A26,0 18px 50px -28px #000}
 .row{display:grid;grid-template-columns:40px 1fr auto;gap:2px 12px;padding:12px 8px;border-bottom:1px solid #D4AF6A22;cursor:pointer}
-.row.sel{background:#D4AF6A14}
+.row{transition:background .15s}.row:hover{background:#D4AF6A0D}.row.sel{background:linear-gradient(90deg,#D4AF6A1F,#D4AF6A05);box-shadow:inset 2px 0 0 var(--gold)}
 .row .no{color:var(--mute)}.row .sub{grid-column:2;font-size:12px;color:var(--mute)}
 .k-err{--c:#B3001B}.k-wait{--c:#9333EA}.k-run{--c:#2563EB}.k-done{--c:#10B981}
 .row>*{min-width:0}
@@ -63,15 +78,24 @@ main{display:flex;flex-wrap:wrap;gap:20px;flex:1}
 .track i.on{background:var(--gold)}.track i.now{background:var(--c);box-shadow:0 0 8px var(--c)}
 .track b{font-weight:400;margin-left:6px}
 .steps{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
-.steps span{padding:2px 10px;border:1px solid #D4AF6A40;border-radius:4px;font-size:12px;color:var(--mute)}
+.steps span{display:inline-flex;align-items:center;gap:5px;padding:3px 12px;border:1px solid #D4AF6A40;border-radius:4px;font-size:12px;color:var(--mute)}
 .steps span.on{color:#F5EBD0;border-color:var(--gold);background:#D4AF6A1F}
 .steps span.now{color:#fff;border-color:var(--c);box-shadow:0 0 10px -2px var(--c)}
-.note{padding:10px 14px;border-left:3px solid var(--c);background:#D4AF6A0F;border-radius:0 4px 4px 0}
+.note{margin-top:14px;padding:12px 16px;border-left:3px solid var(--c);background:#D4AF6A0F;border-radius:0 4px 4px 0}
 .empty{color:var(--mute)}
 aside{display:flex;flex-direction:column;gap:12px}
 aside .head{font-weight:700}
 aside h2{margin-top:4px}
-.log{background:var(--card);border:1px solid #D4AF6A40;border-radius:6px;padding:16px 20px;color:var(--mute)}
+/* タイトルの帯は、右端まで全体が押せる(Issue を開く) */
+.titlebar{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;margin:0 0 16px;padding:10px 14px;text-align:left;
+          border:1px solid #D4AF6A33;border-radius:4px;background:linear-gradient(90deg,#D4AF6A14,#D4AF6A05);color:#E9D5A1;font:inherit;cursor:pointer;transition:box-shadow .2s,border-color .2s}
+.titlebar:hover{border-color:var(--gold);box-shadow:0 0 22px -8px var(--gold)}
+.titlebar:focus-visible{outline:2px solid #FFF1C7;outline-offset:3px}
+.titlebar .tt{font:600 17px "Yu Mincho","Hiragino Mincho ProN","Noto Serif JP",serif;letter-spacing:.12em}
+.titlebar .go{display:inline-flex;align-items:center;gap:6px;color:var(--mute);font-size:12px;white-space:nowrap}
+.titlebar:hover .go{color:#F5EBD0}
+h2.plain{margin:0 0 16px}
+.log{background:linear-gradient(180deg,#15121c,#0c0a11);border:1px solid #D4AF6A40;border-radius:6px;padding:16px 20px;color:var(--mute)}
 .log div{white-space:pre-wrap}
 /* 中央のクリスタルと魔法陣 */
 .stage{flex:0 0 360px;position:relative;min-height:440px;display:flex;align-items:center;justify-content:center}
@@ -102,9 +126,9 @@ body[data-crystal=off] .halo{opacity:.08}body[data-crystal=off] .floor{opacity:.
   <header>
     <h1>DIMENSION DEVELOP MAGIC<small>✦ 異次元を作り出す魔術 ✦</small></h1>
     <span id="conn" class="demo"></span>
-    <button id="toggle" type="button">⏻ 監視 OFF</button>
-    <button id="stop" type="button" hidden>■ 実行を停止</button>
-    <button id="gear" type="button">⚙ 設定</button>
+    <button id="toggle" class="btn big" type="button"><span class="ic" data-i="power"></span><span id="tt">監視 OFF</span></button>
+    <button id="stop" class="btn danger" type="button" hidden><span class="ic" data-i="stop"></span>実行を停止</button>
+    <button id="gear" class="btn" type="button"><span class="ic" data-i="sliders"></span>設定</button>
     <div class="meta" id="meta"></div>
   </header>
   <main>
@@ -127,16 +151,16 @@ body[data-crystal=off] .halo{opacity:.08}body[data-crystal=off] .floor{opacity:.
   <section class="log" id="log"></section>
 </div>
 <dialog id="dlg">
-  <h2>⚙ 設定</h2>
+  <h2><span class="ic" data-i="sliders"></span> 設定</h2>
   <label for="s-owner">Project のオーナー</label><input id="s-owner" type="text" autocomplete="off">
   <label for="s-num">Project の番号</label><input id="s-num" type="number" min="1">
   <label for="s-repos">許可するリポジトリ(1 行に 1 つ。例: オーナー/名前)</label><textarea id="s-repos" rows="3"></textarea>
   <label for="s-int">確認の間隔(秒。10〜3600)</label><input id="s-int" type="number" min="10" max="3600">
-  <label><input id="s-notify" type="checkbox"> 🔔 Windows 通知を出す(OFF でも人間待ちは画面に残ります)</label>
+  <label class="chkline"><input id="s-notify" type="checkbox"><span class="ic" data-i="bell"></span> Windows 通知を出す(OFF でも人間待ちは画面に残ります)</label>
   <p class="hint">保存した設定は、アプリを再起動すると反映されます。</p>
   <div class="chk" id="chk"></div>
   <div class="dlg-msg" id="s-msg"></div>
-  <div class="act"><button id="s-check" type="button">🩺 環境チェック</button><button id="s-cancel" type="button">閉じる</button><button id="s-save" type="button">💾 保存</button></div>
+  <div class="act"><button id="s-check" class="btn sm" type="button"><span class="ic" data-i="pulse"></span>環境チェック</button><button id="s-cancel" class="btn sm" type="button">閉じる</button><button id="s-save" class="btn sm" type="button"><span class="ic" data-i="save"></span>保存</button></div>
 </dialog>
 <script>
 // クリスタルの面(上6枚・下6枚)を作る
@@ -149,21 +173,52 @@ const DEMO = {on: true, demo: true, crystal: "wait", log: ["見本データで�
   {number: 9, title: "監視のON/OFF", status: "Done", kind: "done", who: "", seconds: 1907, note: ""},
   {number: 11, title: "通知の重複を防ぐ", status: "Ready to merge", kind: "wait", who: "御主人様", seconds: 1450, note: "差分を確認してマージを判断してください。"},
   {number: 12, title: "設定画面を追加", status: "Implementation", kind: "run", who: "Codex", seconds: 754, note: ""}]};
-// Status の表示(絵文字・日本語名・進み具合)。名前そのものは GitHub の Status と同じで、英語は小さく添える
+// 線画アイコン(24x24)。ここに書いた固定の図形だけを innerHTML に入れる(外部の文字は入れない)
+const ICONS = {
+  power: '<path d="M12 3v9"/><path d="M6.3 6.3a8 8 0 1 0 11.4 0"/>',
+  stop: '<rect x="6" y="6" width="12" height="12" rx="2"/>',
+  sliders: '<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>',
+  link: '<path d="M14 4h6v6M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',
+  doc: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/>',
+  pr: '<circle cx="6" cy="6" r="2"/><circle cx="6" cy="18" r="2"/><circle cx="18" cy="18" r="2"/><path d="M6 8v8M18 16V9a3 3 0 0 0-3-3h-3"/><path d="m14 3-2 3 2 3"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  hourglass: '<path d="M6 3h12M6 21h12M7 3v3a5 5 0 0 0 2.5 4.3L12 12l2.5-1.7A5 5 0 0 0 17 6V3M7 21v-3a5 5 0 0 1 2.5-4.3L12 12l2.5 1.7A5 5 0 0 1 17 18v3"/>',
+  check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
+  done: '<circle cx="12" cy="12" r="9"/><path d="m8 12.5 3 3 5-6"/>',
+  bell: '<path d="M6 9a6 6 0 0 1 12 0c0 6 2 7 2 8H4c0-1 2-2 2-8z"/><path d="M10 20a2 2 0 0 0 4 0"/>',
+  tool: '<path d="M14.5 6.5a4 4 0 0 0-5 5L4 17l3 3 5.5-5.5a4 4 0 0 0 5-5l-2.5 2.5-2.5-.5-.5-2.5z"/>',
+  flask: '<path d="M9 3h6M10 3v6L5 19a1.5 1.5 0 0 0 1.3 2h11.4A1.5 1.5 0 0 0 19 19l-5-10V3M8 15h8"/>',
+  search: '<circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5"/>',
+  inbox: '<path d="m4 13 2-8h12l2 8M4 13v6h16v-6M4 13h5l1 2h4l1-2h5"/>',
+  blocked: '<circle cx="12" cy="12" r="9"/><path d="m5.6 5.6 12.8 12.8"/>',
+  cancel: '<path d="m6 6 12 12M18 6 6 18"/>',
+  robot: '<rect x="5" y="8" width="14" height="10" rx="3"/><path d="M12 8V5"/><circle cx="12" cy="4" r="1"/><circle cx="9.5" cy="13" r=".8"/><circle cx="14.5" cy="13" r=".8"/>',
+  person: '<circle cx="12" cy="8" r="3.5"/><path d="M5 20c0-4 3.5-6 7-6s7 2 7 6"/>',
+  pulse: '<path d="M3 12h4l2-6 4 12 2-6h6"/>',
+  save: '<path d="M5 4h11l3 3v13H5z"/><path d="M8 4v5h7M8 20v-6h8v6"/>',
+  warn: '<path d="M12 4 3 20h18z"/><path d="M12 10v5M12 17.5v.5"/>',
+  help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7M12 17v.5"/>',
+};
+const ic = name => { const s = el("span", "ic"); s.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[name] || ICONS.help}</svg>`; return s; };
+// 文字とアイコンを並べた部品
+const lab = (name, text, cls) => { const s = el("span", cls || ""); s.style.display = "inline-flex"; s.style.alignItems = "center"; s.style.gap = "6px"; s.append(ic(name), text); return s; };
+document.querySelectorAll("[data-i]").forEach(n => n.replaceWith(ic(n.dataset.i)));
+
+// Status の表示(アイコン・日本語名・進み具合)。名前そのものは GitHub の Status と同じで、英語は小さく添える
 const SV = {
-  "Backlog": ["📥", "未着手", -1], "Ready for implementation": ["🕒", "実装待ち", 0], "Implementation": ["🛠️", "実装中", 0],
-  "Ready for testing": ["🕒", "テスト待ち", 1], "Testing": ["🧪", "テスト中", 1],
-  "Ready for review": ["🕒", "レビュー待ち", 2], "Review": ["🔍", "レビュー中", 2],
-  "Ready to merge": ["🔔", "マージ待ち", 3], "Done": ["✅", "完了", 4],
-  "Not planned": ["🚫", "対応しない", -1], "Blocked": ["⛔", "要対応", -1],
+  "Backlog": ["inbox", "未着手", -1], "Ready for implementation": ["clock", "実装待ち", 0], "Implementation": ["tool", "実装中", 0],
+  "Ready for testing": ["clock", "テスト待ち", 1], "Testing": ["flask", "テスト中", 1],
+  "Ready for review": ["clock", "レビュー待ち", 2], "Review": ["search", "レビュー中", 2],
+  "Ready to merge": ["bell", "マージ待ち", 3], "Done": ["done", "完了", 4],
+  "Not planned": ["cancel", "対応しない", -1], "Blocked": ["blocked", "要対応", -1],
 };
 const STEPS = ["実装", "テスト", "レビュー", "マージ"];
-const HEAD = {err: "⛔ エラーで止まっています", wait: "🔔 御主人様の番です", run: "⚙️ Codex が作業中です", done: "✅ 完了しました", idle: "🕒 順番を待っています"};
-const sv = s => SV[s] || ["❔", s, -1];
-// 状態バッジ。進行中は絵文字が点滅する
+const HEAD = {err: ["blocked", "エラーで止まっています"], wait: ["bell", "御主人様の番です"], run: ["tool", "AI が作業中です"], done: ["done", "完了しました"], idle: ["clock", "順番を待っています"]};
+const sv = s => SV[s] || ["help", s, -1];
+// 状態バッジ。進行中はアイコンが点滅する
 function pill(i) {
   const [ico, jp] = sv(i.status), p = el("span", "pill");
-  p.append(el("span", "ico", ico), el("span", "", jp), el("small", "", i.status));
+  const a = ic(ico); a.classList.add("ico"); p.append(a, el("span", "", jp), el("small", "", i.status));
   return p;
 }
 // 進み具合の棒。完了は全部、実行中の工程は色付き、待ちは手前までを点灯
@@ -183,31 +238,33 @@ const mmss = s => `${Math.floor(s / 60)}分${String(s % 60).padStart(2, "0")}秒
 // 外部由来の文字列(Issue のタイトル等)は textContent だけで表示する(HTML として解釈しない)
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
 // 上の接続状態・最終確認・次の確認までの秒数。1 秒ごとに更新する
+// 色付きの点+文字(接続状態)
+function dotted(cls, text) { const s = el("span", cls); s.append(el("i", "dot"), text); return s; }
 function renderMeta() {
   const m = document.getElementById("meta"); m.replaceChildren();
   if (state.demo) return;
-  if (state.conn_error) { m.append(el("span", "ng", "🔴 GitHub に接続できません"), el("span", "", state.conn_error)); return; }
-  if (!state.connected) { m.append(el("span", "", "⚪ GitHub 未確認(監視を ON にすると確認します)")); return; }
+  if (state.conn_error) { m.append(dotted("ng", "GitHub に接続できません"), el("span", "", state.conn_error)); return; }
+  if (!state.connected) { m.append(dotted("", "GitHub 未確認(監視を ON にすると確認します)")); return; }
   const at = new Date(state.checked_at * 1000), pad = n => String(n).padStart(2, "0");
-  m.append(el("span", "ok", "🟢 GitHub 接続中"), el("span", "", `🕐 最終確認 ${pad(at.getHours())}:${pad(at.getMinutes())}:${pad(at.getSeconds())}`));
+  m.append(dotted("ok", "GitHub 接続中"), lab("clock", `最終確認 ${pad(at.getHours())}:${pad(at.getMinutes())}:${pad(at.getSeconds())}`));
   if (state.on) {
     const left = Math.max(0, Math.ceil(state.checked_at + state.interval - Date.now() / 1000));
-    m.append(el("span", "", `⏳ 次の確認まで ${left} 秒`));
+    m.append(lab("hourglass", `次の確認まで ${left} 秒`));
   }
 }
 function render() {
   document.body.dataset.crystal = state.crystal;
   document.getElementById("stop").hidden = !state.can_stop;
   renderMeta();
-  document.getElementById("toggle").textContent = state.on ? "⏻ 監視 ON" : "⏻ 監視 OFF";
+  document.getElementById("tt").textContent = state.on ? "監視 ON" : "監視 OFF";
   document.getElementById("conn").textContent = state.demo ? "※ 見本データ(実際の監視はまだ動きません)" : "";
   const list = document.getElementById("list"); list.replaceChildren();
   if (!state.items.length) list.append(el("p", "empty", "対象の Issue はありません"));
   for (const i of state.items) {
     const r = el("div", `row k-${i.kind}` + (i.number === selected ? " sel" : ""));
-    const sub = el("span", "sub"); sub.append(track(i, false), i.who ? el("span", "", (i.who === "Codex" ? "🤖 " : "🧑 ") + i.who) : "");
+    const sub = el("span", "sub"); sub.append(track(i, false), i.who ? lab(i.who === "御主人様" ? "person" : "robot", i.who) : "");
     sub.style.display = "flex"; sub.style.gap = "14px"; sub.style.alignItems = "center";
-    r.append(el("span", "no", "#" + i.number), el("span", "ttl", i.title), pill(i), sub, el("span", "tm", "⏱ " + mmss(i.seconds)));
+    r.append(el("span", "no", "#" + i.number), el("span", "ttl", i.title), pill(i), sub, lab("clock", mmss(i.seconds), "tm"));
     r.onclick = () => { selected = i.number; render(); };
     list.append(r);
   }
@@ -216,15 +273,25 @@ function render() {
   if (cur) {
     const top = el("div", "k-" + cur.kind); top.append(pill(cur));
     const st = el("div", "steps k-" + cur.kind), n = sv(cur.status)[2];
-    STEPS.forEach((name, k) => st.append(el("span", k < n || n === 4 ? "on" : k === n ? "now" : "", (k < n || n === 4 ? "✓ " : "") + name)));
-    d.append(el("div", "head k-" + cur.kind, HEAD[cur.kind] || ""), el("h2", "", `#${cur.number} ${cur.title}`), top, st,
-             el("div", "", `⏱ 実行時間 ${mmss(cur.seconds)}` + (cur.who ? `　担当 ${cur.who}` : "")));
+    STEPS.forEach((name, k) => { const done = k < n || n === 4, s = el("span", done ? "on" : k === n ? "now" : ""); if (done) s.append(ic("check")); s.append(name); st.append(s); });
+    const kv = el("div", "kv"); kv.append(lab("clock", `実行時間 ${mmss(cur.seconds)}`));
+    if (cur.who) kv.append(lab(cur.who === "御主人様" ? "person" : "robot", `担当 ${cur.who}`));
+    const h = HEAD[cur.kind] || ["help", ""], head = el("div", "head k-" + cur.kind); head.append(lab(h[0], h[1]));
+    // タイトルの帯を押すと Issue を開く(github.com の https だけ。Python 側でも確認する)
+    let titleEl;
+    if (cur.url) {
+      titleEl = el("button", "titlebar"); titleEl.type = "button"; titleEl.title = "Issue を開く";
+      const go = el("span", "go"); go.append("Issue を開く", ic("link"));
+      titleEl.append(el("span", "tt", `#${cur.number} ${cur.title}`), go);
+      titleEl.onclick = () => api() && api().open_link(cur.url);
+    } else titleEl = el("h2", "plain", `#${cur.number} ${cur.title}`);
+    d.append(head, titleEl, top, st, kv);
     if (cur.note) d.append(el("div", "note", cur.note));
     // Issue / PR を既定のブラウザで開く(github.com の https だけ。Python 側でも確認する)
     const links = el("div", "links");
-    for (const [label, url] of [["📄 Issue を開く", cur.url], ["🔀 PR を開く", cur.pr_url]]) {
+    for (const [icon, label, url] of [["pr", "PR を開く", cur.pr_url]]) {
       if (!url) continue;
-      const b = el("button", "", label); b.type = "button";
+      const b = el("button", "btn sm"); b.type = "button"; b.append(ic(icon), label);
       b.onclick = () => api() && api().open_link(url);
       links.append(b);
     }
@@ -255,13 +322,13 @@ $("gear").onclick = async () => {
 $("s-check").onclick = async () => {
   const box = $("chk"); box.replaceChildren(el("div", "skip", "確認中…"));
   const rows = await api().check_environment(); box.replaceChildren();
-  for (const c of rows) box.append(el("div", c.state, `${{ok: "✅", ng: "❌", skip: "➖"}[c.state]} ${c.name}: ${c.detail}`));
+  for (const c of rows) box.append(lab({ok: "done", ng: "blocked", skip: "clock"}[c.state], `${c.name}: ${c.detail}`, c.state));
 };
 $("s-cancel").onclick = () => $("dlg").close();
 $("s-save").onclick = async () => {
   const r = await api().save_settings({owner: $("s-owner").value, project_number: $("s-num").value,
     repos: $("s-repos").value, interval_seconds: $("s-int").value, notify: $("s-notify").checked});
-  const m = $("s-msg"); m.textContent = r.ok ? "✅ 保存しました。再起動すると反映されます。" : "⚠️ " + r.error;
+  const m = $("s-msg"); m.textContent = r.ok ? "保存しました。再起動すると反映されます。" : r.error;
   m.style.color = r.ok ? "#34D399" : "#F0364F";
 };
 window.addEventListener("pywebviewready", load);
