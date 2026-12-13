@@ -38,11 +38,13 @@ class Api:
     """pywebview が JavaScript へ公開する。公開メソッドは get_state と set_monitor だけ。"""
 
     def __init__(self, provider: Callable[[], Snapshot] = demo_snapshot, controller: Controller | None = None,
-                 opener: Callable[[str], object] = webbrowser.open, settings=None):
+                 opener: Callable[[str], object] = webbrowser.open, settings=None,
+                 checker: Callable[[], list] | None = None):
         self._provider = provider     # アンダースコア始まりは公開されない
         self._controller = controller  # None なら見本表示のみ(監視しない)
         self._opener = opener          # 既定のブラウザで開く(テストでは差し替える)
         self._settings = settings      # SettingsStore。None なら設定画面は使えない
+        self._checker = checker        # 環境チェック。None なら使えない
         self._on = False              # 初期状態は監視OFF(docs/requirements.md)
 
     def get_state(self) -> dict:
@@ -93,6 +95,12 @@ class Api:
             return {"ok": True, "settings": self._settings.save(data)}
         except ValueError as e:   # SettingsError は ValueError
             return {"ok": False, "error": str(e)}
+
+    def check_environment(self) -> list[dict]:
+        """git・gh・Project・AI のコマンドが使える状態かを確かめる。"""
+        if not self._checker:
+            return []
+        return [{"name": c.name, "state": c.state, "detail": c.detail} for c in self._checker()]
 
     def open_link(self, url: str) -> bool:
         """Issue や PR を既定のブラウザで開く。github.com の https だけ許可する(任意の URL は開かない)。"""
