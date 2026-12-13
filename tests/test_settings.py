@@ -66,3 +66,17 @@ def test_handoff_uses_only_my_comments_and_redacts():
 
     got = GitHubClient("o", 1, run=run).handoff(Task("i", 1, "o/r", "t", "", "", None))
     assert len(got) == 2 and "無視" not in "".join(got) and "ghp_" not in "".join(got)
+
+
+def test_agent_choices_validated_and_saved(tmp_path: Path):
+    from dimension_magic.integrations.registry import FACTORIES
+    from dimension_magic.storage.settings import AI_CHOICES, STAGES
+    assert set(AI_CHOICES) == set(FACTORIES)                      # 画面で選べる AI と、実際に使える AI が一致
+    s = SettingsStore(tmp_path / "s.json")
+    assert s.load().agents == {"implement": "codex", "test": "codex", "review": "codex"}   # 既定は全部 Codex
+    saved = s.save({**GOOD, "agents": {"implement": "codex", "test": "claude", "review": "claude"}})
+    assert saved["agents"]["review"] == "claude" and SettingsStore(tmp_path / "s.json").load().agents["test"] == "claude"
+    for bad in ({"implement": "gpt"}, {"deploy": "codex"}):
+        with pytest.raises(SettingsError):
+            validate({**GOOD, "agents": bad})
+    assert set(STAGES) == {"implement", "test", "review"}
