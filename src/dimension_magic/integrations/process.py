@@ -7,6 +7,7 @@
 プロンプトは標準入力で渡す(コマンドラインに長文や秘密を載せない)。
 """
 import os
+import shutil
 import subprocess
 import time
 from dataclasses import dataclass
@@ -62,10 +63,23 @@ class ProcessJob:
             self._proc.kill()
 
 
+def resolve_command(command: tuple[str, ...]) -> list[str]:
+    """先頭のコマンド名を、PATH から探した実際の場所に置き換える。
+
+    Windows の npm でインストールした CLI(codex.cmd など)は、名前だけでは起動できず
+    「WinError 2: 指定されたファイルが見つかりません」になる。shutil.which は PATHEXT(.cmd など)も見るので、
+    見つけた場所を渡せば起動できる。見つからなければ、何が無いのかが分かる OSError にする。
+    """
+    found = shutil.which(command[0])
+    if found is None:
+        raise FileNotFoundError(f"コマンド「{command[0]}」が見つかりません。インストールとログイン、PATH を確認してください")
+    return [found, *command[1:]]
+
+
 def launch_process(command: tuple[str, ...], prompt: str, cwd: Path, timeout_seconds: int) -> ProcessJob:
     """起動する。起動できなければ OSError を投げる(呼び出し側で起動失敗として扱う)。"""
     proc = subprocess.Popen(
-        list(command), stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, cwd=cwd,
+        resolve_command(command), stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, cwd=cwd,
         text=True, encoding="utf-8", errors="replace",
         creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
     )
