@@ -31,12 +31,12 @@ def test_validate_rejects_bad(patch):
 
 def test_store_roundtrip_defaults_and_corrupt(tmp_path: Path):
     s = SettingsStore(tmp_path / "s.json")
-    assert s.load().interval_seconds == 30.0 and s.load().notify is True   # 無いときは既定
+    assert s.load().interval_seconds == 120.0 and s.load().notify is True   # 無いときは既定
     s.save({**GOOD, "interval_seconds": 60, "notify": False})
     c = SettingsStore(tmp_path / "s.json").load()
     assert c.interval_seconds == 60.0 and c.notify is False
     (tmp_path / "s.json").write_text("{壊れ", encoding="utf-8")
-    assert s.load().interval_seconds == 30.0
+    assert s.load().interval_seconds == 120.0   # 壊れていたら既定へ
 
 
 def test_api_save_settings_reports_errors(tmp_path: Path):

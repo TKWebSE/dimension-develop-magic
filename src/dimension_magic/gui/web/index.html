@@ -411,7 +411,7 @@ $("gear").onclick = async () => {
   if (!api()) { return; }
   const s = await api().get_settings();
   $("s-owner").value = s.owner || ""; $("s-num").value = s.project_number || "";
-  $("s-repos").value = (s.repos || []).join("\n"); $("s-int").value = s.interval_seconds || 30;
+  $("s-repos").value = (s.repos || []).join("\n"); $("s-int").value = s.interval_seconds || 120;
   for (const st of ["implement", "test", "review"]) {
     const sel = $("s-ai-" + st); sel.replaceChildren();
     for (const [v, name] of [["codex", "Codex"], ["claude", "Claude Code"]]) { const o = el("option", "", name); o.value = v; sel.append(o); }
