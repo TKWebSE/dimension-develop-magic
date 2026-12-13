@@ -185,7 +185,7 @@ class Orchestrator:
         if self._parallel:
             self._start_free_stages(waiting)
             return
-        task, stage = max(waiting, key=lambda ts: (_RANK[ts[1]], -ts[0].number))
+        task, stage = max(waiting, key=lambda ts: (_RANK[ts[1]], ts[0].priority, -ts[0].number))
         self._run(task, stage)
 
     def _start_free_stages(self, waiting: list[tuple[Task, Stage]]) -> None:
@@ -196,7 +196,7 @@ class Orchestrator:
                 if any(st is stage for st in self._busy_stages()):
                     continue   # この工程は作業中
                 candidates = sorted((t for t, s in waiting if s is stage and t.key not in self._busy),
-                                    key=lambda t: t.number)
+                                    key=lambda t: (-t.priority, t.number))
                 if not candidates:
                     continue
                 task = candidates[0]

@@ -12,7 +12,7 @@ class GitHubTracker:
         self._c = client
 
     def list_tasks(self) -> list[Task]:
-        return [Task(i.item_id, i.number, i.repo, i.title, i.body, i.url, i.status)
+        return [Task(i.item_id, i.number, i.repo, i.title, i.body, i.url, i.status, i.priority)
                 for i in self._c.list_items()]
 
     def set_status(self, task: Task, status: Status) -> None:

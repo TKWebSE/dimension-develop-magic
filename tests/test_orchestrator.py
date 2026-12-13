@@ -108,8 +108,8 @@ class FakeNotifier:
         self.cleared.append(n)
 
 
-def task(n=1, status=Status.READY_IMPLEMENT):
-    return Task(f"item{n}", n, "o/r", f"題{n}", "本文", "u", status)
+def task(n=1, status=Status.READY_IMPLEMENT, priority=1):
+    return Task(f"item{n}", n, "o/r", f"題{n}", "本文", "u", status, priority)
 
 
 def make(tasks, runs, changes=True):
@@ -418,3 +418,13 @@ def test_parallel_saturated_when_all_stages_busy_and_wakes_on_finish():
     gate.set()
     o.join()
     assert o.saturated() is False and len(finished) == 3
+
+
+def test_higher_priority_is_picked_first_then_lower_number():
+    o, tr, ws, ag, nt, st = make([task(1, priority=0), task(2, priority=1), task(3, priority=2), task(4, priority=2)],
+                                 [ok(), ok(), ok(), ok()])
+    picked = []
+    orig = o._run
+    o._run = lambda t, s: (picked.append(t.number), orig(t, s))[1]
+    o.tick()
+    assert picked == [3]            # High のうち番号が小さいほう
