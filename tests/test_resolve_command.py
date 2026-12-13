@@ -75,3 +75,12 @@ def test_finds_winget_claude(monkeypatch, tmp_path: Path):
     # 実機に claude が入っていても影響されないよう、ホームも空のフォルダにする
     monkeypatch.setattr(process.Path, "home", classmethod(lambda cls: tmp_path / "home"))
     assert resolve_command(("claude", "-p"))[0] == str(exe)
+
+
+def test_prompt_is_sent_right_after_launch_not_at_wait(tmp_path: Path):
+    """起動後に wait まで間が空いても、相手は指示文をすぐ受け取る(Claude Code は 3 秒で諦めるため)。"""
+    import time
+    job = launch_process((sys.executable, "-c", "import sys; sys.stdout.write(sys.stdin.read())"), "こんにちは", tmp_path, 10)
+    time.sleep(1.0)                                   # wait を呼ばずに待つ。ここで指示文を受け取って終わっているはず
+    assert job._proc.poll() is not None
+    assert "こんにちは" in job.wait().output
