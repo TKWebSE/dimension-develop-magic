@@ -2,11 +2,12 @@
 
 外部(GitHub・git・Codex・通知・保存)はすべて ports 経由で受け取る。ここには外部の知識を置かない。
 決まり(docs/requirements.md):
-- 同時実行は 1 件。同じ Issue・同じ工程を二重起動しない。
+- 同時実行は、並列モードなら「工程ごとに 1 件(最大 3 件)」、そうでなければ 1 件。同じ Issue・同じ工程を二重起動しない。
 - AI の起動に成功してから「実行中」へ変える。起動失敗では変えない。
 - 更新に失敗したら工程を進めない。再試行でも同じコメントを重複投稿しない。
 - やり直しは合計 3 回まで。超えたら Blocked。
 """
+import threading
 import time
 from collections import deque
 from pathlib import Path
@@ -36,17 +37,27 @@ _UPDATE_TRIES = 3                                # Status 更新の再試行回�
 
 
 class Orchestrator:
-    """1 回の tick で、拾える Issue を 1 件だけ最後の工程まで処理する。"""
+    """tick で Project を確認し、待ちの Issue を拾って処理する。
+
+    parallel=False: 1 回の tick で 1 件だけ、最後まで処理する(同時実行 1 件)。
+    parallel=True : 工程(実装・テスト・レビュー)ごとに 1 件ずつ、別スレッドで同時に処理する(最大 3 件)。
+    """
 
     def __init__(self, tracker: Tracker, workspace: Workspace, agent: Agent, notifier: Notifier,
                  store: Store, clock: Callable[[], float] = time.time,
-                 sleep: Callable[[float], None] = time.sleep, interval: float = 30.0):
+                 sleep: Callable[[float], None] = time.sleep, interval: float = 30.0,
+                 parallel: bool = False):
         self.tracker, self.workspace, self.agent = tracker, workspace, agent
         self.notifier, self.store = notifier, store
         self._clock, self._sleep, self._interval = clock, sleep, interval
         self._checked_at, self._conn_error = 0.0, ""
-        self._job = None                  # 実行中の AI(停止操作用)
-        self._stop_requested = False
+        self._parallel = parallel
+        self._lock = threading.Lock()     # 下の 3 つと _tasks を、複数の作業スレッドから守る
+        self._jobs: dict[Stage, object] = {}   # 工程ごとの実行中の AI(停止操作用)
+        self._stopped: set[Stage] = set()      # 御主人様が停止を押した工程
+        self._busy: set[str] = set()           # 作業中の Issue(同じ Issue の二重起動を防ぐ)
+        self._stage_of_busy: dict[str, Stage] = {}   # 作業中の Issue がいる工程(工程ごとに 1 件に絞る)
+        self._workers: list[threading.Thread] = []
         self._tasks: list[Task] = []
         self._log: deque[str] = deque(maxlen=50)
 
@@ -63,8 +74,9 @@ class Orchestrator:
                 continue
             rec = self.store.get(t.key)
             seconds = rec.run_seconds + (self._clock() - rec.started_at if rec.running_stage else 0)
-            if stage_of_running(t.status) is not None:
-                who = "Codex"
+            running = stage_of_running(t.status)
+            if running is not None:
+                who = self._who(running)
             elif is_human_wait(t.status):
                 who = "御主人様"
             else:
@@ -74,7 +86,7 @@ class Orchestrator:
         done = sorted((i for i in items if i.status is Status.DONE), key=lambda i: -i.number)[:_DONE_SHOWN]
         rest = sorted((i for i in items if i.status is not Status.DONE), key=lambda i: -i.number)
         return Snapshot(items=rest + done, log=list(self._log)[::-1], checked_at=self._checked_at,
-                        interval=self._interval, conn_error=self._conn_error, can_stop=self._job is not None)
+                        interval=self._interval, conn_error=self._conn_error, can_stop=bool(self._jobs))
 
     # ---- 起動時の復旧 ----
     def recover(self) -> None:
@@ -95,12 +107,12 @@ class Orchestrator:
     # ---- 1 回の確認 ----
     def stop_running(self) -> bool:
         """実行中の AI を止める(御主人様の操作)。止めた Issue は理由を残して Blocked にする。"""
-        job = self._job
-        if job is None:
-            return False
-        self._stop_requested = True
-        job.kill()
-        return True
+        with self._lock:
+            running = list(self._jobs.items())
+            self._stopped.update(stage for stage, _ in running)
+        for _, job in running:
+            job.kill()
+        return bool(running)
 
     def _load(self) -> None:
         """Project を読み直す。通信の成否と時刻を、画面の接続状態のために覚える。"""
@@ -133,14 +145,54 @@ class Orchestrator:
                 self.log(f"#{t.number} のマージ確認に失敗しました: {e}")
 
     def tick(self) -> None:
-        """Project を確認し、マージの確認と、拾える Issue 1 件の処理をする。"""
+        """Project を確認し、マージの確認と、拾える Issue の処理をする。"""
         self._load()
         self._confirm_merges()
         waiting = [(t, s) for t in self._tasks if t.status and (s := stage_of_waiting(t.status))]
         if not waiting:
             return
+        if self._parallel:
+            self._start_free_stages(waiting)
+            return
         task, stage = max(waiting, key=lambda ts: (_RANK[ts[1]], -ts[0].number))
         self._run(task, stage)
+
+    def _start_free_stages(self, waiting: list[tuple[Task, Stage]]) -> None:
+        """空いている工程ごとに、待ちの Issue(番号の小さい順)を 1 件ずつ別スレッドで始める。"""
+        self._workers = [w for w in self._workers if w.is_alive()]
+        for stage in sorted(Stage, key=lambda s: -_RANK[s]):
+            with self._lock:
+                if any(st is stage for st in self._busy_stages()):
+                    continue   # この工程は作業中
+                candidates = sorted((t for t, s in waiting if s is stage and t.key not in self._busy),
+                                    key=lambda t: t.number)
+                if not candidates:
+                    continue
+                task = candidates[0]
+                self._busy.add(task.key)
+                self._stage_of_busy[task.key] = stage
+            worker = threading.Thread(target=self._work, args=(task, stage), name=f"work-{stage.value}", daemon=True)
+            self._workers.append(worker)
+            worker.start()
+
+    def _busy_stages(self) -> list[Stage]:
+        return list(self._stage_of_busy.values())
+
+    def _work(self, task: Task, stage: Stage) -> None:
+        """作業スレッドの本体。例外で落ちても、工程の席を必ず空ける。"""
+        try:
+            self._run(task, stage)
+        except Exception as e:  # noqa: BLE001
+            self.log(f"#{task.number} の{_LABEL[stage]}で想定外のエラーが起きました: {e}")
+        finally:
+            with self._lock:
+                self._busy.discard(task.key)
+                self._stage_of_busy.pop(task.key, None)
+
+    def join(self, timeout: float | None = None) -> None:
+        """作業スレッドの完了を待つ(テストと終了処理用)。"""
+        for w in list(self._workers):
+            w.join(timeout)
 
     def _run(self, task: Task, stage: Stage) -> None:
         rec = self.store.get(task.key)
@@ -173,19 +225,23 @@ class Orchestrator:
         self.store.put(rec)
         self.log(f"#{task.number} {_LABEL[stage]}を開始しました")
 
-        self._job, self._stop_requested = job, False
+        with self._lock:
+            self._jobs[stage] = job
+            self._stopped.discard(stage)
         try:
             run = job.wait()
         finally:
-            self._job = None
+            with self._lock:
+                self._jobs.pop(stage, None)
         outcome, reason = self._judge(stage, task, rec, workdir, before, run)
-        self._stop_requested = False
+        with self._lock:
+            self._stopped.discard(stage)
         self._finish(task, stage, rec, outcome, reason, run)
 
     # ---- 結果の判定 ----
     def _judge(self, stage: Stage, task: Task, rec: TaskRecord, workdir: Path, before: str,
                run: AgentRun) -> tuple[Outcome, str]:
-        if self._stop_requested:
+        if stage in self._stopped:
             return Outcome.NEEDS_HUMAN, "御主人様の操作で停止しました。内容を確認して、再開する場合は Ready に戻してください"
         if run.kind == "timeout":
             return Outcome.TIMEOUT, "制限時間を超えたため、停止しました"

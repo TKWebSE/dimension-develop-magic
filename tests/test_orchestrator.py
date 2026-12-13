@@ -302,3 +302,79 @@ def test_human_requeue_after_blocked_resets_retry_count():
     o.tick()
     rec = st.get("o/r#1")
     assert tr.tasks[1].status is Status.READY_TEST and rec.retries == 0 and not rec.blocked
+
+
+# ---- 並列モード(工程ごとに 1 件ずつ、最大 3 件) ----
+class GateJob:
+    """open が呼ばれるまで終わらない偽の AI。同時に動いているかを確かめるために使う。"""
+
+    def __init__(self, gate, run):
+        self.gate, self.run, self.killed = gate, run, False
+
+    def wait(self):
+        self.gate.wait(5)
+        return self.run
+
+    def kill(self):
+        self.killed = True
+        self.gate.set()
+
+
+class GateAgent:
+    def __init__(self, gate, runs):
+        self.gate, self.runs, self.stages = gate, list(runs), []
+
+    def launch(self, stage, prompt, cwd, timeout_seconds):
+        self.stages.append(stage)
+        return GateJob(self.gate, self.runs.pop(0))
+
+
+def _parallel(tasks, gate, runs):
+    tr, ws, nt, st = FakeTracker(tasks), FakeWorkspace(), FakeNotifier(), MemoryStore()
+    ag = GateAgent(gate, runs)
+    return Orchestrator(tr, ws, ag, nt, st, sleep=lambda s: None, parallel=True), tr, ag
+
+
+def test_parallel_runs_one_per_stage_at_the_same_time():
+    import threading
+    gate = threading.Event()
+    o, tr, ag = _parallel([task(1, Status.READY_IMPLEMENT), task(2, Status.READY_TEST), task(3, Status.READY_REVIEW)],
+                          gate, [ok(), ok(result_block()), ok(result_block())])
+    o.tick()
+    for _ in range(100):                      # 3 件とも起動するまで少し待つ
+        if len(ag.stages) == 3:
+            break
+        threading.Event().wait(0.02)
+    assert sorted(s.value for s in ag.stages) == sorted(["implement", "test", "review"])
+    assert o.snapshot().can_stop is True
+    gate.set()
+    o.join()
+
+
+def test_parallel_never_starts_two_in_the_same_stage():
+    import threading
+    gate = threading.Event()
+    o, tr, ag = _parallel([task(1, Status.READY_IMPLEMENT), task(2, Status.READY_IMPLEMENT)], gate, [ok(), ok(), ok(result_block())])
+    o.tick()
+    o.tick()                                   # 実装が動いているあいだに確認が来ても、2 件目は始めない
+    threading.Event().wait(0.2)
+    assert len(ag.stages) == 1
+    gate.set()
+    o.join()
+    o.tick()                                   # 席が空いたので、2 件目の実装と、1 件目のテストが始まる
+    o.join()
+    assert [s.value for s in ag.stages].count("implement") == 2
+
+
+def test_parallel_stop_running_stops_every_stage():
+    import threading
+    gate = threading.Event()
+    o, tr, ag = _parallel([task(1, Status.READY_IMPLEMENT), task(2, Status.READY_TEST)], gate, [ok(), ok()])
+    o.tick()
+    for _ in range(100):
+        if len(ag.stages) == 2:
+            break
+        threading.Event().wait(0.02)
+    assert o.stop_running() is True
+    o.join()
+    assert (1, Status.BLOCKED) in tr.history and (2, Status.BLOCKED) in tr.history
