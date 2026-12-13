@@ -1,0 +1,46 @@
+"""コマンドの場所の解決。Windows の codex.cmd のように、名前だけでは起動できない CLI に備える。"""
+import os
+import stat
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+from dimension_magic.integrations import process
+from dimension_magic.integrations.doctor import default_run
+from dimension_magic.integrations.process import launch_process, resolve_command
+
+
+def test_resolves_through_path(tmp_path: Path, monkeypatch):
+    tool = tmp_path / "dm_fake_tool"
+    tool.write_text("#!/bin/sh\ncat\n", encoding="utf-8")
+    tool.chmod(tool.stat().st_mode | stat.S_IEXEC)
+    monkeypatch.setenv("PATH", f"{tmp_path}{os.pathsep}{os.environ['PATH']}")
+    assert resolve_command(("dm_fake_tool", "-x"))[0] == str(tool) and resolve_command(("dm_fake_tool", "-x"))[1:] == ["-x"]
+    assert "hello" in launch_process(("dm_fake_tool",), "hello", tmp_path, 10).wait().output
+
+
+def test_uses_resolved_path_for_cmd_shims(monkeypatch, tmp_path: Path):
+    # Windows: 名前だけの "codex" ではなく、which が見つけた codex.CMD の場所で起動する
+    monkeypatch.setattr(process.shutil, "which", lambda name: r"C:\\npm\\codex.CMD" if name == "codex" else None)
+    seen = {}
+
+    class P:
+        def __init__(self, argv, **kw): seen["argv"] = argv
+    monkeypatch.setattr(subprocess, "Popen", P)
+    launch_process(("codex", "exec", "-"), "x", tmp_path, 5)
+    assert seen["argv"] == [r"C:\\npm\\codex.CMD", "exec", "-"]
+
+
+def test_missing_command_message_names_the_command(tmp_path: Path):
+    with pytest.raises(FileNotFoundError) as e:
+        launch_process(("dm-no-such-cli",), "x", tmp_path, 5)
+    assert "dm-no-such-cli" in str(e.value) and "インストール" in str(e.value)
+    code, text = default_run(["dm-no-such-cli", "--version"])
+    assert code != 0 and "見つかりません" in text
+
+
+def test_doctor_default_run_finds_real_command():
+    code, text = default_run([sys.executable, "--version"])
+    assert code == 0 and "Python" in text

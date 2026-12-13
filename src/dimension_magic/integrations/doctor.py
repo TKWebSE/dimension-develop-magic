@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from typing import Callable
 
 from dimension_magic.core.redact import redact
+from dimension_magic.integrations.process import resolve_command
 
 Runner = Callable[[list[str]], tuple[int, str]]
 
@@ -21,6 +22,7 @@ class Check:
 def default_run(args: list[str]) -> tuple[int, str]:
     """コマンドを実行し、(終了コード, 出力) を返す。見つからなければ終了コード 127。"""
     try:
+        args = resolve_command(tuple(args))   # codex.cmd などの Windows の CLI も見つける
         r = subprocess.run(args, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30,
                            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     except FileNotFoundError:
