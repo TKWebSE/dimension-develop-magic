@@ -56,12 +56,35 @@ WindowsアプリがGitHub Projectsのステータスを定期的に読み、工�
 ## 参照する Project
 https://github.com/users/TKWebSE/projects/1（View：開発ハーネス）
 
+## 技術構成
+- 言語：Python
+- 画面：Web技術で作り、pywebview（Windows の WebView2）で表示する。画面案（`docs/ui/`）をそのまま活かす。
+- 配布：PyInstaller で `.exe` にする。
+- 動作確認は実際の Windows で行う。
+
+## フォルダ構成
+```
+src/dimension_magic/
+├─ main.py          起動口
+├─ gui/             画面（表示と操作だけ）
+├─ core/            中身の判断（ステータス遷移、やり直し回数、制限時間）
+└─ integrations/    外部との接続
+   ├─ github/       Project・Issue・コメント
+   ├─ codex/        Codex の起動
+   └─ notify/       Windows 通知
+tests/
+```
+- `gui` は `core` だけを呼び、GitHub や Codex へ直接触れない。
+- `core` は外部を知らない。外部なしでテストできるようにする。
+- 外部の仕様変更は `integrations` の中だけで直す。
+
 ## 関連文書
 - AI向けの指示：`AGENTS.md`
 - コーディング規約と公開情報の扱い：`docs/coding-standards.md`
 
 ## 未決事項
 - ProjectのStatus名と工程の対応表
+- 画面（Web技術）と `core` のやり取りの方式
 - AIの工程結果（合格・不合格・要確認）の出力形式
 
 ## 人間待ち通知
