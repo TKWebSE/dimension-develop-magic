@@ -43,7 +43,25 @@ WindowsアプリがGitHub Projectsのステータスを定期的に読み、工�
 - 両方合格 → 人間待ち（マージ判断）：下書きPRをレビュー可能にし、人がマージする。自動マージはしない。実際のマージを確認してから完了。GitHub上の状態名は既存のものを確認し、勝手に新設・改名しない。
 
 ## ステータス
-プロジェクトのステータスを要参照
+Project「開発ハーネス」の Status は次の10個。名前は勝手に新設・改名しない（2026-12-13 に画面で確認）。
+
+| Status | 意味 | 自動実行 |
+| --- | --- | --- |
+| Backlog | 着手を決めていない候補 | しない |
+| Ready for implementation | 実装待ち（依頼は受付済み） | 拾って実装AIを起動 |
+| Implementation | 実装中 | 実行中。完了で下書きPRを作る |
+| Ready for testing | テスト待ち | 拾ってテストAIを起動 |
+| Testing | テスト中 | 実行中 |
+| Ready for review | レビュー待ち（テスト合格と下書きPRがそろった） | 拾ってレビューAIを起動 |
+| Review | レビュー中 | 実行中 |
+| Ready to merge | 人間待ち（マージ判断） | しない。Windows通知を1回出す |
+| Done | 人がマージして完了 | しない |
+| Not planned | 実施しない | しない |
+
+遷移の流れ：Ready for implementation → Implementation → Ready for testing → Testing → Ready for review → Review → Ready to merge → Done。
+差し戻し（テスト失敗・レビュー指摘）は Ready for implementation へ戻す（やり直し回数に数える）。
+
+本文中の「Ready」「実装待ち」は Ready for implementation、「進行中」は各工程の実行中ステータス、「人間待ち（マージ判断）」は Ready to merge を指す。
 
 ## 制限時間とやり直し上限
 - 制限時間（暫定。運用して調整）：実装60分、テスト30分、レビュー20分
@@ -83,7 +101,8 @@ tests/
 - コーディング規約と公開情報の扱い：`docs/coding-standards.md`
 
 ## 未決事項
-- ProjectのStatus名と工程の対応表
+- 要件の確認・権限や環境の対応で人間待ちになるときの置き場（該当する Status がない。Backlog に戻すか、Status を追加するか）
+- 失敗・停止したIssueの置き場（同上）
 - 画面（Web技術）と `core` のやり取りの方式
 - AIの工程結果（合格・不合格・要確認）の出力形式
 
