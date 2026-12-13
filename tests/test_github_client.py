@@ -7,8 +7,8 @@ from dimension_magic.core.status import Status
 from dimension_magic.integrations.github.client import GitHubClient, GitHubError, Item
 
 
-def _item(num, status="Ready for implementation", repo="o/r", state="OPEN", type_="Issue"):
-    return {"id": f"PVTI_{num}", "status": status,
+def _item(num, status="Ready for implementation", repo="o/r", state="OPEN", type_="Issue", prio=None):
+    return {"id": f"PVTI_{num}", "status": status, "優先度": prio,
             "content": {"type": type_, "number": num, "repository": repo, "title": f"t{num}",
                         "body": "b", "url": f"u{num}", "state": state}}
 
@@ -21,6 +21,7 @@ def _graphql(items, after=""):
     for it in page:
         c = it["content"]
         nodes.append({"id": it["id"], "fieldValueByName": {"name": it["status"]} if it["status"] else None,
+                      "prio": {"name": it["優先度"]} if it.get("優先度") else None,
                       "content": {"__typename": c["type"], "number": c["number"], "title": c["title"],
                                   "body": c["body"], "url": c["url"], "state": c["state"],
                                   "repository": {"nameWithOwner": c["repository"]}}})
@@ -138,3 +139,9 @@ def test_rate_limit_is_not_retried_with_heavy_call():
     with pytest.raises(GitHubError):
         GitHubClient("me", 1, run=fake).list_items()
     assert not any("item-list" in c for c in fake.calls)
+
+
+def test_priority_is_read_from_project_field_default_medium():
+    fake = Fake([_item(1, prio="Low"), _item(2), _item(3, prio="High")])
+    items = {i.number: i.priority for i in GitHubClient("me", 1, run=fake).list_items()}
+    assert items == {1: 0, 2: 1, 3: 2}      # Low=0、未設定=Medium=1、High=2

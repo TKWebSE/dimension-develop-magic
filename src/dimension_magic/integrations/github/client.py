@@ -25,6 +25,7 @@ _ITEMS_QUERY = """query($owner:String!,$number:Int!,$after:String){
 repositoryOwner(login:$owner){... on ProjectV2Owner{projectV2(number:$number){
 items(first:100,after:$after){pageInfo{hasNextPage endCursor}
 nodes{id fieldValueByName(name:"Status"){... on ProjectV2ItemFieldSingleSelectValue{name}}
+prio:fieldValueByName(name:"優先度"){... on ProjectV2ItemFieldSingleSelectValue{name}}
 content{__typename ... on Issue{number title body url state repository{nameWithOwner}}}}}}}}}"""
 
 # 呼び出し回数の上限に達したときの目印(gh が返す文言)。
@@ -65,6 +66,11 @@ class Item:
     body: str
     url: str
     status: Status | None
+    priority: int = 1   # 2=High、1=Medium(未設定も同じ)、0=Low
+
+
+PRIORITY_FIELD = "優先度"   # Project の単一選択の欄。High / Medium / Low
+_PRIORITY = {"High": 2, "Medium": 1, "Low": 0}
 
 
 class GitHubClient:
@@ -115,6 +121,7 @@ class GitHubClient:
                 out.append({
                     "id": n["id"],
                     "status": (n.get("fieldValueByName") or {}).get("name"),
+                    PRIORITY_FIELD: (n.get("prio") or {}).get("name"),
                     "content": {
                         "type": kind, "number": c.get("number"), "title": c.get("title", ""),
                         "body": c.get("body") or "", "url": c.get("url", ""), "state": c.get("state", ""),
@@ -142,6 +149,7 @@ class GitHubClient:
             items.append(Item(
                 item_id=it["id"], number=c["number"], repo=repo, title=c.get("title", ""),
                 body=c.get("body", ""), url=c.get("url", ""), status=_to_status(it.get("status")),
+                priority=_PRIORITY.get(it.get(PRIORITY_FIELD) or "", 1),
             ))
         return items
 

@@ -21,6 +21,7 @@ class Task:
     body: str
     url: str
     status: Status | None
+    priority: int = 1   # 優先度。2=High、1=Medium(未設定も同じ)、0=Low。大きいほど先に拾う
 
     @property
     def key(self) -> str:
