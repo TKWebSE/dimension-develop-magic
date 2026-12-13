@@ -93,6 +93,26 @@ def test_monitor_waits_longer_after_rate_limit(monkeypatch):
     assert len(ticks) == 1   # 0.2 秒のあいだに 2 回目は来ない
 
 
+def test_monitor_check_now_wakes_the_wait():
+    """作業が無いときは長く待つが、「今すぐ確認」ですぐに次の確認へ進む。"""
+    ticks = []
+
+    class O:
+        def recover(self): pass
+        def tick(self): ticks.append(1)
+        def next_wait(self): return 60.0     # 通常なら 1 分待つ
+        def log(self, m): pass
+
+    m = Monitor(O(), interval=0.01)
+    m.start()
+    time.sleep(0.2)
+    assert len(ticks) == 1
+    m.check_now()
+    time.sleep(0.2)
+    assert len(ticks) == 2
+    m.stop()
+
+
 def test_launch_codex_job_wait_and_kill(tmp_path: Path):
     job = launch_codex("hi", tmp_path, 10, (sys.executable, "-c", "import sys; print(sys.stdin.read())"))
     assert job.wait().kind == "ok"

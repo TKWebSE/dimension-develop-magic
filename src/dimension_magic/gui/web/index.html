@@ -181,6 +181,7 @@ body[data-crystal=off] .halo{opacity:.08}body[data-crystal=off] .floor{opacity:.
     <h1>DIMENSION DEVELOP MAGIC<small>✦ 異次元を作り出す魔術 ✦</small></h1>
     <span id="conn" class="demo"></span>
     <button id="toggle" class="btn big" type="button"><span class="ic" data-i="power"></span><span id="tt">監視 OFF</span></button>
+    <button id="now" class="btn" type="button" hidden><span class="ic" data-i="hourglass"></span>今すぐ確認</button>
     <button id="stop" class="btn danger" type="button" hidden><span class="ic" data-i="stop"></span>実行を停止</button>
     <button id="gear" class="btn" type="button"><span class="ic" data-i="sliders"></span>設定</button>
     <div class="meta" id="meta"></div>
@@ -337,6 +338,7 @@ function renderMeta() {
 function render() {
   document.body.dataset.crystal = state.crystal;
   document.getElementById("stop").hidden = !state.can_stop;
+  document.getElementById("now").hidden = !state.on || state.demo;
   renderMeta();
   document.getElementById("tt").textContent = state.on ? "監視 ON" : "監視 OFF";
   document.getElementById("conn").textContent = state.demo ? "※ 見本データ(実際の監視はまだ動きません)" : "";
@@ -346,7 +348,7 @@ function render() {
     const r = el("div", `row k-${i.kind}` + (i.number === selected ? " sel" : ""));
     const sub = el("span", "sub"); sub.append(track(i, false), i.who ? lab(i.who === "御主人様" ? "person" : "robot", i.who) : "");
     sub.style.display = "flex"; sub.style.gap = "14px"; sub.style.alignItems = "center";
-    r.append(el("span", "no", "#" + i.number), el("span", "ttl", i.title), pill(i), sub, lab("clock", mmss(i.seconds), "tm"));
+    r.append(el("span", "no", "#" + i.number), el("span", "ttl", i.title), pill(i), sub, live(lab("clock", mmss(liveSec(i)), "tm"), i.number, ""));
     r.onclick = () => { selected = i.number; render(); };
     list.append(r);
   }
@@ -356,7 +358,7 @@ function render() {
     const top = el("div", "k-" + cur.kind); top.append(pill(cur));
     const st = el("div", "steps k-" + cur.kind), n = sv(cur.status)[2];
     STEPS.forEach((name, k) => { const done = k < n || n === 4, s = el("span", done ? "on" : k === n ? "now" : ""); if (done) s.append(ic("check")); s.append(name); st.append(s); });
-    const kv = el("div", "kv"); kv.append(lab("clock", `実行時間 ${mmss(cur.seconds)}`));
+    const kv = el("div", "kv"); kv.append(live(lab("clock", `実行時間 ${mmss(liveSec(cur))}`), cur.number, "実行時間 "));
     if (cur.who) kv.append(lab(cur.who === "御主人様" ? "person" : "robot", `担当 ${cur.who}`));
     const h = HEAD[cur.kind] || ["help", ""], head = el("div", "head k-" + cur.kind); head.append(lab(h[0], h[1]));
     // タイトルの帯を押すと Issue を開く(github.com の https だけ。Python 側でも確認する)
@@ -383,11 +385,22 @@ function render() {
   const log = document.getElementById("log"); log.replaceChildren(el("span", "", "ログ　"));
   for (const l of state.log) log.append(el("div", "", l));
 }
-async function load() { state = api() ? await api().get_state() : (state || DEMO); render(); }
+let stateAt = Date.now();   // 状態を受け取った時刻。実行中の秒数を、次に受け取るまで 1 秒ずつ進めるために使う
+// 実行中の秒数の表示を、1 秒ごとに書き換えられるよう印を付ける(画面全体は作り直さない)
+const live = (node, number, prefix) => { node.dataset.live = number; node.dataset.prefix = prefix; return node; };
+function renderTimes() {
+  for (const n of document.querySelectorAll("[data-live]")) {
+    const i = state.items.find(x => x.number === Number(n.dataset.live));
+    if (i) n.lastChild.textContent = n.dataset.prefix + mmss(liveSec(i));
+  }
+}
+const liveSec = i => i.seconds + (i.kind === "run" ? Math.floor((Date.now() - stateAt) / 1000) : 0);
+async function load() { state = api() ? await api().get_state() : (state || DEMO); stateAt = Date.now(); render(); }
 document.getElementById("toggle").onclick = async () => {
   state = api() ? await api().set_monitor(!state.on) : {...state, on: !state.on, crystal: state.on ? "off" : "wait"};
   render();
 };
+document.getElementById("now").onclick = async () => { if (api()) { state = await api().check_now(); stateAt = Date.now(); render(); } };
 document.getElementById("stop").onclick = async () => {
   if (!api() || !confirm("実行中の AI を止めます。よろしいですか?(止めた Issue は Blocked になります)")) return;
   state = await api().stop_running(); render();
@@ -433,7 +446,7 @@ $("s-save").onclick = async () => {
   const body = document.querySelector(".dlg-body"); body.scrollTo({top: body.scrollHeight, behavior: "smooth"});   // 中身だけを動かす(枠は動かさない)
 };
 window.addEventListener("pywebviewready", load);
-setInterval(() => state && renderMeta(), 1000);
+setInterval(() => state && (renderMeta(), renderTimes()), 1000);
 load(); setInterval(load, 3000);
 </script>
 </body>

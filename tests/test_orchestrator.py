@@ -378,3 +378,23 @@ def test_parallel_stop_running_stops_every_stage():
     assert o.stop_running() is True
     o.join()
     assert (1, Status.BLOCKED) in tr.history and (2, Status.BLOCKED) in tr.history
+
+
+# ---- 確認の間隔・Blocked から戻したときの表示 ----
+def test_next_wait_is_longer_when_idle_and_normal_when_busy():
+    o, tr, ws, ag, nt, st = make([task(1, Status.BACKLOG)], [])
+    o.tick()
+    assert o.next_wait() == 120.0 and o.snapshot().interval == 120.0      # 何も無ければ 30 秒の 4 倍
+    tr.tasks[1] = task(1, Status.READY_IMPLEMENT)
+    o._tasks = tr.list_tasks()
+    assert o.next_wait() == 30.0                                         # 待ちがあれば通常の間隔
+
+
+def test_returning_from_blocked_clears_red_and_retries_immediately():
+    o, tr, ws, ag, nt, st = make([task(1, Status.READY_IMPLEMENT)], [])
+    rec = st.get("o/r#1")
+    rec.retries, rec.blocked, rec.error, rec.note = 4, True, True, "前回の失敗"
+    st.put(rec)
+    o._load()                                                            # AI を起動する前でも、読み直しただけで消える
+    after = st.get("o/r#1")
+    assert (after.retries, after.blocked, after.error, after.note) == (0, False, False, "")

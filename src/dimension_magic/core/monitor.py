@@ -16,6 +16,7 @@ class Monitor:
     def __init__(self, orchestrator: Orchestrator, interval: float = 30.0):
         self._o, self._interval = orchestrator, interval
         self._stop = threading.Event()
+        self._wake = threading.Event()   # 「今すぐ確認」で待ちを切り上げる
         self._thread: threading.Thread | None = None
 
     @property
@@ -33,6 +34,11 @@ class Monitor:
     def stop(self) -> None:
         """新規の起動を止める。実行中の作業は終わるまで続く。"""
         self._stop.set()
+        self._wake.set()
+
+    def check_now(self) -> None:
+        """待たずに、すぐ確認する(監視が ON のときだけ効く)。"""
+        self._wake.set()
 
     def stop_running(self) -> bool:
         """実行中の AI を止める(監視の ON/OFF とは別の操作)。"""
@@ -52,4 +58,8 @@ class Monitor:
                 if "rate limit" in str(e).lower():
                     # GitHub の呼び出し回数が上限。叩き続けると回復が遅れるので、間隔をあけて待つ
                     wait = max(self._interval, RATE_LIMIT_WAIT)
-            self._stop.wait(wait)
+            else:
+                # 作業が無いときは間隔を長くする(Orchestrator が決める)
+                wait = getattr(self._o, "next_wait", lambda: self._interval)()
+            self._wake.wait(wait)
+            self._wake.clear()

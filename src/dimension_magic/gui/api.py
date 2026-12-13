@@ -17,6 +17,7 @@ class Controller(Protocol):
     def start(self) -> None: ...
     def stop(self) -> None: ...
     def stop_running(self) -> bool: ...
+    def check_now(self) -> None: ...
 
 
 def demo_snapshot() -> Snapshot:
@@ -81,6 +82,12 @@ class Api:
         """実行中の AI を止める。止められたら True の意味で、最新の状態を返す。"""
         if self._controller:
             self._controller.stop_running()
+        return self.get_state()
+
+    def check_now(self) -> dict:
+        """待たずに、すぐ Project を確認する(監視が ON のときだけ効く)。最新の状態を返す。"""
+        if self._controller and self._on:
+            self._controller.check_now()
         return self.get_state()
 
     def get_settings(self) -> dict:
