@@ -13,15 +13,37 @@ def _item(num, status="Ready for implementation", repo="o/r", state="OPEN", type
                         "body": "b", "url": f"u{num}", "state": state}}
 
 
+def _graphql(items, after=""):
+    """軽い問い合わせの応答を、item-list 形式の項目から作る(100 件ずつページ分け)。"""
+    start = int(after) if after else 0
+    page = items[start:start + 100]
+    nodes = []
+    for it in page:
+        c = it["content"]
+        nodes.append({"id": it["id"], "fieldValueByName": {"name": it["status"]} if it["status"] else None,
+                      "content": {"__typename": c["type"], "number": c["number"], "title": c["title"],
+                                  "body": c["body"], "url": c["url"], "state": c["state"],
+                                  "repository": {"nameWithOwner": c["repository"]}}})
+    more = start + 100 < len(items)
+    return {"data": {"repositoryOwner": {"projectV2": {"items": {
+        "pageInfo": {"hasNextPage": more, "endCursor": str(start + 100)}, "nodes": nodes}}}}}
+
+
 class Fake:
     """呼ばれたコマンドを記録し、あらかじめ決めた出力を返す偽の gh。"""
 
     def __init__(self, items=None, comments=None):
         self.calls, self.items, self.comments = [], items or [], comments or []
 
+    @staticmethod
+    def _after(args):
+        return next((a[6:] for a in args if a.startswith("after=")), "")
+
     def __call__(self, args):
         self.calls.append(args)
         cmd = args[2] if args[:2] == ["gh", "project"] else args[1]
+        if args[:3] == ["gh", "api", "graphql"]:
+            return json.dumps(_graphql(self.items, after=self._after(args)))
         if cmd == "item-list":
             return json.dumps({"items": self.items})
         if cmd == "view":
@@ -82,3 +104,37 @@ def test_comment_body_is_redacted():
     GitHubClient("me", 1, run=fake).post_comment(item, "k", "token ghp_" + "a" * 30)
     posted = next(c for c in fake.calls if "-f" in c)
     assert "ghp_" not in posted[-1]
+
+
+def test_list_items_uses_light_query_not_item_list():
+    fake = Fake([_item(1)])
+    GitHubClient("me", 1, run=fake).list_items()
+    assert any(c[:3] == ["gh", "api", "graphql"] for c in fake.calls)
+    assert not any("item-list" in c for c in fake.calls)
+
+
+def test_list_items_pages_through_more_than_100():
+    fake = Fake([_item(n) for n in range(1, 151)])
+    items = GitHubClient("me", 1, run=fake).list_items()
+    assert len(items) == 150
+
+
+def test_falls_back_to_item_list_when_light_query_fails():
+    class Broken(Fake):
+        def __call__(self, args):
+            if args[:3] == ["gh", "api", "graphql"]:
+                raise GitHubError("query failed")
+            return super().__call__(args)
+    items = GitHubClient("me", 1, run=Broken([_item(1)])).list_items()
+    assert [i.number for i in items] == [1]
+
+
+def test_rate_limit_is_not_retried_with_heavy_call():
+    class Limited(Fake):
+        def __call__(self, args):
+            self.calls.append(args)
+            raise GitHubError("API rate limit already exceeded")
+    fake = Limited()
+    with pytest.raises(GitHubError):
+        GitHubClient("me", 1, run=fake).list_items()
+    assert not any("item-list" in c for c in fake.calls)

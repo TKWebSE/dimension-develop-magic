@@ -18,6 +18,23 @@ Runner = Callable[[list[str]], str]
 # Project の全件取得の上限。これに達したら取りこぼしの恐れがあるので警告する。
 ITEM_LIMIT = 1000
 
+# Project の Issue を取る軽い問い合わせ。`gh project item-list` は項目ごとに全フィールドを取るため
+# 1 回で GraphQL の呼び出し枠を大量に使い、30 秒ごとの確認では 1 時間もたずに上限へ届く。
+# 必要な項目(Status と Issue の基本情報)だけを 100 件ずつ取り、1 回あたりの消費を小さくする。
+_ITEMS_QUERY = """query($owner:String!,$number:Int!,$after:String){
+repositoryOwner(login:$owner){... on ProjectV2Owner{projectV2(number:$number){
+items(first:100,after:$after){pageInfo{hasNextPage endCursor}
+nodes{id fieldValueByName(name:"Status"){... on ProjectV2ItemFieldSingleSelectValue{name}}
+content{__typename ... on Issue{number title body url state repository{nameWithOwner}}}}}}}}}"""
+
+# 呼び出し回数の上限に達したときの目印(gh が返す文言)。
+RATE_LIMIT_MARK = "rate limit"
+
+
+def is_rate_limited(message: str) -> bool:
+    """エラー文が「呼び出し回数の上限」を示すか。"""
+    return RATE_LIMIT_MARK in message.lower()
+
 
 class GitHubError(RuntimeError):
     """GitHub との通信・操作の失敗。メッセージは伏せ字済み。"""
@@ -64,10 +81,54 @@ class GitHubClient:
     def _project_args(self, cmd: str, *extra: str) -> list[str]:
         return ["gh", "project", cmd, str(self.number), "--owner", self.owner, "--format", "json", *extra]
 
+    def _fetch_raw(self) -> list[dict]:
+        """Project の項目を、`item-list` と同じ形(id / status / content)にそろえて返す。
+
+        まず軽い問い合わせを使う。回数上限以外の失敗なら、従来の `item-list` に切り替えて続ける。
+        回数上限のときは切り替えない(重い呼び出しをさらに重ねるため)。
+        """
+        try:
+            return self._fetch_light()
+        except GitHubError as e:
+            if is_rate_limited(str(e)):
+                raise
+        data = json.loads(self._run(self._project_args("item-list", "--limit", str(ITEM_LIMIT))))
+        return data.get("items", [])
+
+    def _fetch_light(self) -> list[dict]:
+        """軽い問い合わせで全件取得する(100 件ずつ、上限 ITEM_LIMIT 件まで)。"""
+        out: list[dict] = []
+        after = ""
+        while len(out) < ITEM_LIMIT:
+            args = ["gh", "api", "graphql", "-f", f"query={_ITEMS_QUERY}", "-f", f"owner={self.owner}",
+                    "-F", f"number={self.number}"]
+            if after:
+                args += ["-f", f"after={after}"]
+            data = json.loads(self._run(args))
+            project = ((data.get("data") or {}).get("repositoryOwner") or {}).get("projectV2")
+            if project is None:
+                raise GitHubError("Project が見つかりません。オーナーと番号を確認してください")
+            page = project["items"]
+            for n in page["nodes"]:
+                c = n.get("content") or {}
+                kind = c.get("__typename", "")
+                out.append({
+                    "id": n["id"],
+                    "status": (n.get("fieldValueByName") or {}).get("name"),
+                    "content": {
+                        "type": kind, "number": c.get("number"), "title": c.get("title", ""),
+                        "body": c.get("body") or "", "url": c.get("url", ""), "state": c.get("state", ""),
+                        "repository": (c.get("repository") or {}).get("nameWithOwner", ""),
+                    } if kind else {},
+                })
+            if not page["pageInfo"]["hasNextPage"]:
+                break
+            after = page["pageInfo"]["endCursor"]
+        return out
+
     def list_items(self) -> list[Item]:
         """Project の Issue を全件取得する。PR・下書き・閉じた Issue・対象外リポジトリは除く。"""
-        data = json.loads(self._run(self._project_args("item-list", "--limit", str(ITEM_LIMIT))))
-        raw = data.get("items", [])
+        raw = self._fetch_raw()
         if len(raw) >= ITEM_LIMIT:
             raise GitHubError(f"Project の件数が上限({ITEM_LIMIT})に達しました。取りこぼしの恐れがあります。")
         items = []
