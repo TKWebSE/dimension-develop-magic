@@ -106,7 +106,7 @@ def test_index_html_has_no_duplicate_top_level_declarations():
         m = re.match(r"(?:async\s+)?(?:function\s+(\w+)|(?:let|const)\s+(\w+))", line)   # 行頭(最上位)の宣言だけ
         if m:
             names[m.group(1) or m.group(2)] += 1
-        m2 = re.match(r"let\s+\w+[^=]*,\s*(\w+)\s*=", line)
-        if m2:
-            names[m2.group(1)] += 1
+        if line.startswith(("let ", "const ")):
+            for extra in re.findall(r",\s*(\w+)\s*=", line):   # let a = 1, b = 2 の 2 つ目以降
+                names[extra] += 1
     assert [n for n, c in names.items() if c > 1] == []
