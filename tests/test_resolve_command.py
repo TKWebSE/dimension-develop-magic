@@ -44,3 +44,21 @@ def test_missing_command_message_names_the_command(tmp_path: Path):
 def test_doctor_default_run_finds_real_command():
     code, text = default_run([sys.executable, "--version"])
     assert code == 0 and "Python" in text
+
+
+def test_falls_back_to_known_install_location(monkeypatch, tmp_path: Path):
+    # PATH に無くても、既定のインストール先(Codex アプリの bin など)にあれば見つける
+    exe = tmp_path / "Programs" / "OpenAI" / "Codex" / "bin" / "codex.exe"
+    exe.parent.mkdir(parents=True)
+    exe.write_text("", encoding="utf-8")
+    monkeypatch.setattr(process.shutil, "which", lambda name: None)
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    assert resolve_command(("codex", "exec", "-"))[0] == str(exe)
+    with pytest.raises(FileNotFoundError):
+        resolve_command(("dm-unknown-cli",))
+
+
+def test_missing_workdir_is_reported_separately(tmp_path: Path):
+    with pytest.raises(FileNotFoundError) as e:
+        launch_process((sys.executable, "-c", "pass"), "x", tmp_path / "なし", 5)
+    assert "作業フォルダ" in str(e.value) and str(tmp_path) not in str(e.value)   # パスは公開コメントに載せない
