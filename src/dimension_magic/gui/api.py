@@ -3,33 +3,18 @@
 今は「見本データ」を返す。実際の監視・実行(core と integrations をつなぐ処理)は別の Issue で
 実装し、provider を差し替えるだけで画面が動くようにしてある。
 """
-from dataclasses import dataclass, field
-from typing import Callable
+from typing import Callable, Protocol
 
 from dimension_magic.core.crystal import crystal_state, item_kind
+from dimension_magic.core.snapshot import Snapshot, ViewItem
 from dimension_magic.core.status import Status
 
 
-@dataclass(frozen=True)
-class ViewItem:
-    """Issue 一覧の 1 行。seconds は実行時間(秒)。"""
+class Controller(Protocol):
+    """監視の開始・停止(core の Monitor)。"""
 
-    number: int
-    title: str
-    status: Status | None
-    who: str = ""
-    seconds: int = 0
-    error: bool = False
-    note: str = ""
-
-
-@dataclass(frozen=True)
-class Snapshot:
-    """画面に出す一瞬の状態。"""
-
-    items: list[ViewItem] = field(default_factory=list)
-    log: list[str] = field(default_factory=list)
-    demo: bool = False
+    def start(self) -> None: ...
+    def stop(self) -> None: ...
 
 
 def demo_snapshot() -> Snapshot:
@@ -50,8 +35,9 @@ def demo_snapshot() -> Snapshot:
 class Api:
     """pywebview が JavaScript へ公開する。公開メソッドは get_state と set_monitor だけ。"""
 
-    def __init__(self, provider: Callable[[], Snapshot] = demo_snapshot):
+    def __init__(self, provider: Callable[[], Snapshot] = demo_snapshot, controller: Controller | None = None):
         self._provider = provider     # アンダースコア始まりは公開されない
+        self._controller = controller  # None なら見本表示のみ(監視しない)
         self._on = False              # 初期状態は監視OFF(docs/requirements.md)
 
     def get_state(self) -> dict:
@@ -75,4 +61,6 @@ class Api:
     def set_monitor(self, on: bool) -> dict:
         """監視のON/OFFを切り替え、最新の状態を返す。"""
         self._on = bool(on)
+        if self._controller:
+            self._controller.start() if self._on else self._controller.stop()
         return self.get_state()

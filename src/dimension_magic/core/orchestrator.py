@@ -1,0 +1,221 @@
+"""監視の本体。Project を確認し、「待ち」の Issue を拾って AI を起動し、結果を Status に反映する。
+
+外部(GitHub・git・Codex・通知・保存)はすべて ports 経由で受け取る。ここには外部の知識を置かない。
+決まり(docs/requirements.md):
+- 同時実行は 1 件。同じ Issue・同じ工程を二重起動しない。
+- AI の起動に成功してから「実行中」へ変える。起動失敗では変えない。
+- 更新に失敗したら工程を進めない。再試行でも同じコメントを重複投稿しない。
+- やり直しは合計 3 回まで。超えたら Blocked。
+"""
+import time
+from collections import deque
+from pathlib import Path
+from typing import Callable
+
+from .ports import Agent, AgentRun, Notifier, StartFailed, Store, Task, Tracker, Workspace
+from .prompts import build_prompt
+from .result import parse_result
+from .snapshot import Snapshot, ViewItem
+from .status import (RUNNING, Stage, Status, is_human_wait, stage_of_running, stage_of_waiting,
+                     time_limit_seconds)
+from .store import TaskRecord
+from .workflow import Outcome, decide
+
+_LABEL = {Stage.IMPLEMENT: "実装", Stage.TEST: "テスト", Stage.REVIEW: "レビュー"}
+_OUTCOME_LABEL = {
+    Outcome.PASS: "合格", Outcome.FAIL: "不合格(実装へ差し戻し)", Outcome.NEEDS_HUMAN: "要確認(人間待ち)",
+    Outcome.START_FAILED: "起動に失敗", Outcome.TIMEOUT: "制限時間超過", Outcome.CRASHED: "異常終了",
+}
+# 完了に近い工程を先に処理する(レビュー > テスト > 実装)
+_RANK = {Stage.REVIEW: 3, Stage.TEST: 2, Stage.IMPLEMENT: 1}
+# 「エラー」として赤く示す結果
+_ERRORS = {Outcome.START_FAILED, Outcome.TIMEOUT, Outcome.CRASHED}
+_HIDDEN = {Status.BACKLOG, Status.NOT_PLANNED}   # 画面の一覧に出さない Status
+_DONE_SHOWN = 5                                  # 一覧に出す Done の件数
+_UPDATE_TRIES = 3                                # Status 更新の再試行回数
+
+
+class Orchestrator:
+    """1 回の tick で、拾える Issue を 1 件だけ最後の工程まで処理する。"""
+
+    def __init__(self, tracker: Tracker, workspace: Workspace, agent: Agent, notifier: Notifier,
+                 store: Store, clock: Callable[[], float] = time.time,
+                 sleep: Callable[[float], None] = time.sleep):
+        self.tracker, self.workspace, self.agent = tracker, workspace, agent
+        self.notifier, self.store = notifier, store
+        self._clock, self._sleep = clock, sleep
+        self._tasks: list[Task] = []
+        self._log: deque[str] = deque(maxlen=50)
+
+    # ---- ログと画面用の状態 ----
+    def log(self, message: str) -> None:
+        """画面のログに 1 行足す(新しいものが上に出る)。"""
+        self._log.append(f"{time.strftime('%H:%M', time.localtime(self._clock()))} {message}")
+
+    def snapshot(self) -> Snapshot:
+        """画面に渡す状態。一覧は Backlog / Not planned を除き、Done は新しい 5 件まで。"""
+        items = []
+        for t in self._tasks:
+            if t.status is None or t.status in _HIDDEN:
+                continue
+            rec = self.store.get(t.key)
+            seconds = rec.run_seconds + (self._clock() - rec.started_at if rec.running_stage else 0)
+            if stage_of_running(t.status) is not None:
+                who = "Codex"
+            elif is_human_wait(t.status):
+                who = "御主人様"
+            else:
+                who = ""
+            items.append(ViewItem(t.number, t.title, t.status, who, int(seconds), rec.error, rec.note))
+        done = sorted((i for i in items if i.status is Status.DONE), key=lambda i: -i.number)[:_DONE_SHOWN]
+        rest = sorted((i for i in items if i.status is not Status.DONE), key=lambda i: -i.number)
+        return Snapshot(items=rest + done, log=list(self._log)[::-1])
+
+    # ---- 起動時の復旧 ----
+    def recover(self) -> None:
+        """「実行中」のまま残った Issue を、待ちへ戻す。再起動や停止で AI のプロセスは消えているため。
+
+        同時実行は 1 件なので、起動時に実行中のものは必ず取り残し。やり直し回数に数える。
+        """
+        self._tasks = self.tracker.list_tasks()
+        for t in self._tasks:
+            stage = stage_of_running(t.status) if t.status else None
+            if stage is None:
+                continue
+            self.log(f"#{t.number} は実行中のまま残っていたため、{_LABEL[stage]}の待ちへ戻します")
+            rec = self.store.get(t.key)
+            self._finish(t, stage, rec, Outcome.START_FAILED,
+                         "前回の実行が途中で止まっていました(PC の停止・再起動など)")
+
+    # ---- 1 回の確認 ----
+    def tick(self) -> None:
+        """Project を確認し、拾える Issue があれば 1 件処理する。"""
+        self._tasks = self.tracker.list_tasks()
+        waiting = [(t, s) for t in self._tasks if t.status and (s := stage_of_waiting(t.status))]
+        if not waiting:
+            return
+        task, stage = max(waiting, key=lambda ts: (_RANK[ts[1]], -ts[0].number))
+        self._run(task, stage)
+
+    def _run(self, task: Task, stage: Stage) -> None:
+        rec = self.store.get(task.key)
+        self.notifier.clear(task.number)   # 人間待ちを抜けたので、次の人間待ちでまた通知できる
+        try:
+            workdir = self.workspace.prepare(task)
+            before = self.workspace.head(workdir)
+        except Exception as e:  # noqa: BLE001 - 外部の失敗は理由を残して再試行に回す
+            self._finish(task, stage, rec, Outcome.START_FAILED, f"作業フォルダを用意できませんでした: {e}")
+            return
+        try:
+            job = self.agent.launch(build_prompt(stage, task), workdir, time_limit_seconds(stage))
+        except StartFailed as e:
+            self._finish(task, stage, rec, Outcome.START_FAILED, f"AI を起動できませんでした: {e}")
+            return
+
+        # 起動に成功してから「実行中」へ変える。変えられなければ AI を止めて、工程を進めない
+        try:
+            self.tracker.set_status(task, RUNNING[stage])
+        except Exception as e:  # noqa: BLE001
+            job.kill()
+            self.log(f"#{task.number} を「実行中」にできなかったため中止しました: {e}")
+            return
+        rec.running_stage, rec.started_at, rec.error = stage.value, self._clock(), False
+        self.store.put(rec)
+        self.log(f"#{task.number} {_LABEL[stage]}を開始しました")
+
+        run = job.wait()
+        outcome, reason = self._judge(stage, task, rec, workdir, before, run)
+        self._finish(task, stage, rec, outcome, reason, run)
+
+    # ---- 結果の判定 ----
+    def _judge(self, stage: Stage, task: Task, rec: TaskRecord, workdir: Path, before: str,
+               run: AgentRun) -> tuple[Outcome, str]:
+        if run.kind == "timeout":
+            return Outcome.TIMEOUT, "制限時間を超えたため、停止しました"
+        if run.kind == "failed":
+            return Outcome.CRASHED, "AI が異常終了しました"
+        try:
+            if stage is Stage.IMPLEMENT:
+                return self._judge_implement(task, rec, workdir, before)
+            return self._judge_check(stage, rec, workdir, run)
+        except Exception as e:  # noqa: BLE001
+            return Outcome.START_FAILED, f"結果の反映に失敗しました: {e}"
+
+    def _judge_implement(self, task: Task, rec: TaskRecord, workdir: Path, before: str):
+        """実装: 変更をコミット・push し、下書き PR を用意する。変更が無ければ不合格(再試行)。"""
+        after = self.workspace.commit_and_push(workdir, f"Resolve #{task.number}: {task.title}")
+        if after == before:
+            return Outcome.FAIL, "変更がありませんでした"
+        rec.head = after
+        rec.pr_url = rec.pr_url or self.workspace.ensure_pr(workdir, task)
+        return Outcome.PASS, f"コミット {after[:7]} を下書き PR にしました"
+
+    def _judge_check(self, stage: Stage, rec: TaskRecord, workdir: Path, run: AgentRun):
+        """テスト・レビュー: AI の結果ブロックを読み、対象コミットを確かめる。不正なら推測せず人間待ち。"""
+        parsed = parse_result(run.output)
+        if parsed is None:
+            return Outcome.NEEDS_HUMAN, "AI の結果の形式が不正でした(DM_RESULT を読み取れません)"
+        head = self.workspace.head(workdir)
+        if parsed.commit and not head.startswith(parsed.commit[:7]):
+            return Outcome.NEEDS_HUMAN, "AI が報告したコミットが、実際の対象と一致しません"
+        if stage is Stage.REVIEW and rec.tested_commit != head:
+            return Outcome.NEEDS_HUMAN, "テスト後に差分が変わっています。前のテスト合格は使えません"
+        if stage is Stage.TEST and parsed.outcome is Outcome.PASS:
+            rec.tested_commit = head
+        return parsed.outcome, parsed.reason or _OUTCOME_LABEL[parsed.outcome]
+
+    # ---- 結果の反映 ----
+    def _finish(self, task: Task, stage: Stage, rec: TaskRecord, outcome: Outcome, reason: str,
+                run: AgentRun | None = None) -> None:
+        """次の Status を決め、コメントを 1 回だけ投稿し、Status を更新して記録・通知する。"""
+        decision = decide(stage, outcome, rec.retries)
+        rec.retries = decision.retries
+        rec.run_seconds += run.seconds if run else 0
+        rec.running_stage, rec.started_at = "", 0.0
+        rec.error = outcome in _ERRORS or (decision.status is Status.BLOCKED and outcome is not Outcome.NEEDS_HUMAN)
+        rec.note = reason
+        # 同じ結果のコメントは重複させない(Status 更新の再試行でも 1 回だけ)
+        key = f"{stage.value}-{rec.retries}-{outcome.value}-{rec.head[:7]}"
+        try:
+            self.tracker.post_comment(task, key, _comment(stage, outcome, reason, rec, run))
+            self._update_status(task, decision.status)
+        except Exception as e:  # noqa: BLE001 - 更新に失敗したら工程を進めない
+            self.log(f"#{task.number} の更新に失敗しました。工程を進めません: {e}")
+            self.store.put(rec)
+            return
+        self.store.put(rec)
+        self.log(f"#{task.number} {_LABEL[stage]}: {_OUTCOME_LABEL[outcome]} → {decision.status.value}")
+        if decision.status is Status.READY_MERGE:
+            self.notifier.notify_human_wait(task.number, "merge", reason)
+        elif decision.status is Status.BLOCKED:
+            kind = "requirement" if outcome is Outcome.NEEDS_HUMAN else "environment"
+            self.notifier.notify_human_wait(task.number, kind, reason)
+
+    def _update_status(self, task: Task, status: Status) -> None:
+        """Status を更新する。一時的な失敗に備えて数回やり直す。"""
+        for attempt in range(_UPDATE_TRIES):
+            try:
+                self.tracker.set_status(task, status)
+                return
+            except Exception:  # noqa: BLE001
+                if attempt == _UPDATE_TRIES - 1:
+                    raise
+                self._sleep(2)
+
+
+def _comment(stage: Stage, outcome: Outcome, reason: str, rec: TaskRecord, run: AgentRun | None) -> str:
+    """Issue に残す工程コメント。結果・対象コミット・所要時間と、AI の出力の末尾を書く。"""
+    lines = [f"## {_LABEL[stage]}工程: {_OUTCOME_LABEL[outcome]}", "", reason, ""]
+    if rec.head:
+        lines.append(f"- 対象コミット: `{(rec.tested_commit or rec.head)[:7]}`")
+    if rec.pr_url:
+        lines.append(f"- PR: {rec.pr_url}")
+    if rec.retries:
+        lines.append(f"- やり直し: {rec.retries} 回目(合計 3 回まで)")
+    if run:
+        lines.append(f"- 所要時間: {int(run.seconds)} 秒")
+        # コードブロックを壊さないよう、出力中のバッククォート3つは置き換える
+        tail = run.output[-1500:].replace("```", "'''")
+        if tail.strip():
+            lines += ["", "<details><summary>AI の出力(末尾)</summary>", "", "```", tail, "```", "</details>"]
+    return "\n".join(lines)

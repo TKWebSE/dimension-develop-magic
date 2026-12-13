@@ -16,6 +16,7 @@ class Outcome(str, Enum):
     NEEDS_HUMAN = "needs_human"      # 要件確認・権限や環境の問題。人間待ち
     START_FAILED = "start_failed"    # AI の起動に失敗
     TIMEOUT = "timeout"              # 制限時間超過
+    CRASHED = "crashed"              # AI が異常終了(終了コードが 0 以外)
 
 
 @dataclass(frozen=True)
@@ -50,7 +51,7 @@ def decide(stage: Stage, outcome: Outcome, retries: int) -> Decision:
         # テスト失敗・レビュー指摘は、実装へ差し戻す
         return Decision(Status.READY_IMPLEMENT, retries)
 
-    # 起動失敗・時間超過: 同じ工程の「待ち」に戻して再試行する
+    # 起動失敗・時間超過・異常終了: 同じ工程の「待ち」に戻して再試行する
     return Decision(WAITING[stage], retries)
 
 
