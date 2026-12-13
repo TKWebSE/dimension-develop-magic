@@ -7,21 +7,24 @@ from dimension_magic.gui.app import run
 from dimension_magic.integrations.git.workspace import GitWorkspace
 from dimension_magic.integrations.github.client import GitHubClient
 from dimension_magic.integrations.github.tracker import GitHubTracker
-from dimension_magic.integrations.notify.toast import Notifier
+from dimension_magic.integrations.notify.toast import Notifier, NullNotifier
 from dimension_magic.integrations.registry import build_router
-from dimension_magic.storage.config import Config, agents_from_env
+from dimension_magic.storage.config import Config, agents_from_env, data_dir
 from dimension_magic.storage.json_store import JsonStore
+from dimension_magic.storage.settings import SettingsStore
 
 
 def build_api(config: Config | None = None) -> Api:
     """本物の部品をつないだ Api を作る。監視は初期 OFF のまま(御主人様が ON にする)。"""
-    cfg = config or Config()
+    settings = SettingsStore(data_dir() / "settings.json")
+    cfg = config or settings.load()
     client = GitHubClient(cfg.owner, cfg.project_number, set(cfg.repos))
     orch = Orchestrator(
-        GitHubTracker(client), GitWorkspace(cfg.base_dir / "work"), build_router(agents_from_env(cfg.agents)), Notifier(),
+        GitHubTracker(client), GitWorkspace(cfg.base_dir / "work"), build_router(agents_from_env(cfg.agents)),
+        Notifier() if cfg.notify else NullNotifier(),
         JsonStore(cfg.base_dir / "records.json"), interval=cfg.interval_seconds,
     )
-    return Api(orch.snapshot, Monitor(orch, cfg.interval_seconds))
+    return Api(orch.snapshot, Monitor(orch, cfg.interval_seconds), settings=settings)
 
 
 def main() -> int:

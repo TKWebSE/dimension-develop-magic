@@ -38,10 +38,11 @@ class Api:
     """pywebview が JavaScript へ公開する。公開メソッドは get_state と set_monitor だけ。"""
 
     def __init__(self, provider: Callable[[], Snapshot] = demo_snapshot, controller: Controller | None = None,
-                 opener: Callable[[str], object] = webbrowser.open):
+                 opener: Callable[[str], object] = webbrowser.open, settings=None):
         self._provider = provider     # アンダースコア始まりは公開されない
         self._controller = controller  # None なら見本表示のみ(監視しない)
         self._opener = opener          # 既定のブラウザで開く(テストでは差し替える)
+        self._settings = settings      # SettingsStore。None なら設定画面は使えない
         self._on = False              # 初期状態は監視OFF(docs/requirements.md)
 
     def get_state(self) -> dict:
@@ -79,6 +80,19 @@ class Api:
         if self._controller:
             self._controller.stop_running()
         return self.get_state()
+
+    def get_settings(self) -> dict:
+        """現在の設定を返す。設定が使えないときは空。"""
+        return self._settings.current() if self._settings else {}
+
+    def save_settings(self, data: dict) -> dict:
+        """設定を検証して保存する。結果は {ok, settings or error}。反映は再起動後。"""
+        if not self._settings:
+            return {"ok": False, "error": "設定は使えません。"}
+        try:
+            return {"ok": True, "settings": self._settings.save(data)}
+        except ValueError as e:   # SettingsError は ValueError
+            return {"ok": False, "error": str(e)}
 
     def open_link(self, url: str) -> bool:
         """Issue や PR を既定のブラウザで開く。github.com の https だけ許可する(任意の URL は開かない)。"""

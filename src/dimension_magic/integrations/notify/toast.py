@@ -46,6 +46,16 @@ def powershell_sender(title: str, body: str) -> bool:
         return False
 
 
+class NullNotifier:
+    """Windows 通知を OFF にしたときの代わり。通知は出さない(画面の人間待ち一覧には残る)。"""
+
+    def notify_human_wait(self, issue_number: int, kind: str, reason: str = "") -> bool:
+        return False
+
+    def clear(self, issue_number: int) -> None:
+        pass
+
+
 class Notifier:
     """同じ状態を読み直すたびに鳴らさないよう、通知済みを覚えておく。"""
 

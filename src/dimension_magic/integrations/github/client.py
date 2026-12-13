@@ -120,6 +120,17 @@ class GitHubClient:
         return True
 
 
+    def handoff(self, item: Item, limit: int = 5, clip: int = 1500) -> list[str]:
+        """前工程の引き継ぎ用に、直近のコメント本文を返す(古い順)。
+
+        外部からの入力は扱わない(docs/requirements.md)ので、gh にログインしている本人(AI の投稿も本人名義)の
+        コメントだけを使う。他人のコメントに紛れた指示を AI に渡さないため。
+        """
+        me = self._run(["gh", "api", "user", "--jq", ".login"]).strip()
+        comments = json.loads(self._run(["gh", "api", f"repos/{item.repo}/issues/{item.number}/comments", "--paginate"]))
+        mine = [c for c in comments if (c.get("user") or {}).get("login") == me and c.get("body")]
+        return [redact(c["body"])[:clip] for c in mine[-limit:]]
+
     def pr_state(self, pr_url: str) -> str:
         """PR の状態を返す: open / merged / closed。"""
         data = json.loads(self._run(["gh", "pr", "view", pr_url, "--json", "state"]))

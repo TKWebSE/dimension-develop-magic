@@ -55,6 +55,9 @@ class Tracker(Protocol):
     def list_tasks(self) -> list[Task]: ...
     def set_status(self, task: Task, status: Status) -> None: ...
     def post_comment(self, task: Task, key: str, body: str) -> bool: ...
+    def handoff(self, task: Task) -> list[str]:
+        """前工程の引き継ぎ(本人のコメント。古い順)。"""
+
     def pr_state(self, pr_url: str) -> str:
         """PR の状態: open / merged / closed。"""
 
