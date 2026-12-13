@@ -1,4 +1,4 @@
-# Windows 用の .exe を作る(PowerShell で、リポジトリの直下から実行する)
+﻿# Windows 用の .exe を作る(PowerShell で、リポジトリの直下から実行する)
 #   使い方:  .\scripts\build_exe.ps1
 #   できあがり: dist\DimensionDevelopMagic.exe
 # 画面のファイル(gui\web)を .exe に同梱する。認証情報はビルドに含めない。
