@@ -2,6 +2,7 @@
 import subprocess
 import sys
 import threading
+import time
 from pathlib import Path
 
 from dimension_magic.core.monitor import Monitor
@@ -70,6 +71,26 @@ def test_monitor_ticks_and_stops():
     m.start()
     assert calls.wait(2)
     m.stop()
+
+
+def test_monitor_waits_longer_after_rate_limit(monkeypatch):
+    """呼び出し回数が上限のときは、通常の間隔ではなく長めに待つ(叩き続けない)。"""
+    import dimension_magic.core.monitor as mon
+    monkeypatch.setattr(mon, "RATE_LIMIT_WAIT", 0.5)
+    ticks = []
+
+    class O:
+        def recover(self): pass
+        def tick(self):
+            ticks.append(1)
+            raise RuntimeError("API rate limit already exceeded")
+        def log(self, m): pass
+
+    m = Monitor(O(), interval=0.01)
+    m.start()
+    time.sleep(0.2)
+    m.stop()
+    assert len(ticks) == 1   # 0.2 秒のあいだに 2 回目は来ない
 
 
 def test_launch_codex_job_wait_and_kill(tmp_path: Path):

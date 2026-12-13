@@ -6,6 +6,9 @@ import threading
 
 from .orchestrator import Orchestrator
 
+# GitHub の呼び出し回数が上限に達したときの待ち時間(秒)。
+RATE_LIMIT_WAIT = 300.0
+
 
 class Monitor:
     """ON のあいだ、interval 秒ごとに Project を確認する。"""
@@ -41,8 +44,12 @@ class Monitor:
         except Exception as e:  # noqa: BLE001
             self._o.log(f"復旧の確認に失敗しました: {e}")
         while not self._stop.is_set():
+            wait = self._interval
             try:
                 self._o.tick()
             except Exception as e:  # noqa: BLE001 - 一時的な通信失敗などで止まらない
                 self._o.log(f"確認に失敗しました: {e}")
-            self._stop.wait(self._interval)
+                if "rate limit" in str(e).lower():
+                    # GitHub の呼び出し回数が上限。叩き続けると回復が遅れるので、間隔をあけて待つ
+                    wait = max(self._interval, RATE_LIMIT_WAIT)
+            self._stop.wait(wait)
