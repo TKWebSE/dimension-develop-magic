@@ -23,7 +23,7 @@ python -m dimension_magic.main   # 画面を起動
 ```powershell
 .\scripts\build_exe.ps1
 ```
-`dist\DimensionDevelopMagic.exe` ができる。画面の表示には Windows の WebView2 が必要(Windows 11 は標準で入っている)。
+`dist\DimensionDevelopMagic.exe` ができる(アイコンは `assets/icon.ico`。作り直すときは `python scripts/make_icon.py`、Pillow が必要)。タスクバーが専用の絵になるのは .exe から起動したとき。画面の表示には Windows の WebView2 が必要(Windows 11 は標準で入っている)。
 実行には `git`・`gh`・`codex` のインストールとログインが別途必要。
 
 ## 決まり

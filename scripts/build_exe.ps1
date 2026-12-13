@@ -8,9 +8,10 @@ $ErrorActionPreference = "Stop"
 python -m pip install --upgrade pip
 python -m pip install -e . pyinstaller
 
-# 1 つの .exe にまとめる。--windowed はコンソール窓を出さない指定。
+# 1 つの .exe にまとめる。--icon でタスクバーやエクスプローラーの絵を専用のものにする(assets\icon.ico)。--windowed はコンソール窓を出さない指定。
 python -m PyInstaller --noconfirm --clean --onefile --windowed `
     --name DimensionDevelopMagic `
+    --icon assets\icon.ico `
     --paths src `
     --add-data "src\dimension_magic\gui\web;dimension_magic\gui\web" `
     src\dimension_magic\main.py
