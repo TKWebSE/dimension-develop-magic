@@ -23,16 +23,68 @@ h1 small{display:block;font-size:12px;letter-spacing:.8em;color:var(--mute);-web
 h2{margin:0 0 16px;padding-bottom:10px;font-size:17px;letter-spacing:.14em;color:#E9D5A1;font-weight:600;
    border-bottom:1px solid transparent;border-image:linear-gradient(90deg,#D4AF6A99,#D4AF6A00) 1}
 button{font:inherit;cursor:pointer}
-dialog{background:var(--card);color:var(--ink);border:1px solid var(--gold);border-radius:6px;padding:24px 28px;width:min(520px,92vw)}
-dialog::backdrop{background:#000000B3}
-dialog label{display:block;margin:14px 0 5px;color:#E9D5A1;font-size:13px;letter-spacing:.04em}
-dialog label.chkline{display:flex;gap:8px;align-items:center}
-dialog input[type=text],dialog input[type=number],dialog textarea{width:100%;padding:8px 10px;background:#08070B;color:var(--ink);border:1px solid #D4AF6A55;border-radius:3px;font:inherit}
-dialog .hint{color:var(--mute);font-size:12px}.chk{margin:10px 0;display:grid;gap:4px;font-size:13px}.chk .ng{color:#F0364F}.chk .ok{color:#34D399}.chk .skip{color:var(--mute)}
-.ai-grid{display:grid;grid-template-columns:auto 1fr;gap:8px 14px;align-items:center}
-dialog select{padding:7px 10px;background:#08070B;color:var(--ink);border:1px solid #D4AF6A55;border-radius:3px;font:inherit}
-.dlg-msg{min-height:22px;margin-top:10px;font-weight:700}
-dialog .act{display:flex;gap:10px;justify-content:flex-end;margin-top:16px;flex-wrap:wrap}
+/* スクロールバー: 細く、黒に溶け込み、金の糸のように見せる(WebView2 / Chromium) */
+*{scrollbar-width:thin;scrollbar-color:#8A6A2F #0000}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:linear-gradient(180deg,#D4AF6A99,#8A6A2F99);border-radius:10px;border:3px solid transparent;background-clip:padding-box}
+::-webkit-scrollbar-thumb:hover{background:linear-gradient(180deg,#E9D5A1,#B08A3E);background-clip:padding-box;border:3px solid transparent}
+::-webkit-scrollbar-corner{background:transparent}
+/* 設定ダイアログ */
+dialog{padding:0;border:1px solid transparent;border-radius:10px;color:var(--ink);width:min(560px,94vw);max-height:90vh;overflow:clip;
+       background:linear-gradient(180deg,#171320,#0b090f) padding-box,linear-gradient(180deg,#E9D5A1,#6E5424) border-box;
+       box-shadow:0 30px 90px -20px #000,0 0 60px -30px var(--gold)}
+dialog[open]{display:flex;flex-direction:column;animation:pop .22s ease-out}
+@keyframes pop{from{opacity:0;transform:translateY(10px) scale(.98)}}
+dialog::backdrop{background:radial-gradient(circle at 50% 40%,#1a1030CC,#000000E6);backdrop-filter:blur(3px)}
+.dlg-head{display:flex;align-items:center;justify-content:space-between;padding:18px 24px;border-bottom:1px solid #D4AF6A33;
+          background:linear-gradient(90deg,#D4AF6A14,#0000)}
+.dlg-head h2{margin:0;padding:0;border:0;display:flex;align-items:center;gap:10px}
+.x{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border:1px solid #D4AF6A33;border-radius:50%;background:transparent;color:#E9D5A1;cursor:pointer;transition:.2s}
+.x:hover{border-color:var(--gold);box-shadow:0 0 16px -4px var(--gold);transform:rotate(90deg)}
+.x:focus-visible{outline:2px solid #FFF1C7;outline-offset:2px}
+.dlg-head,.dlg-foot{flex:none}
+.dlg-body{flex:1 1 auto;min-height:0;padding:8px 24px 20px;overflow:auto;display:flex;flex-direction:column;gap:14px}
+.sec{border:1px solid #D4AF6A26;border-radius:8px;padding:6px 16px 16px;background:#00000040}
+.sec>h3{margin:12px 0 2px;font:600 12px/1 "Yu Gothic UI","Noto Sans JP",sans-serif;letter-spacing:.22em;color:#B08A3E;text-transform:uppercase}
+dialog label{display:block;margin:12px 0 6px;color:#E9D5A1;font-size:12.5px;letter-spacing:.05em}
+dialog input[type=text],dialog input[type=number],dialog textarea,dialog select{width:100%;padding:9px 12px;color:var(--ink);font:inherit;
+  background:#07060b;border:1px solid #D4AF6A40;border-radius:5px;transition:border-color .2s,box-shadow .2s;appearance:none;-webkit-appearance:none}
+dialog textarea{resize:none}
+dialog input:hover,dialog textarea:hover,dialog select:hover{border-color:#D4AF6A99}
+dialog input:focus,dialog textarea:focus,dialog select:focus{outline:none;border-color:var(--gold);box-shadow:0 0 0 3px #D4AF6A26}
+dialog select{padding-right:34px;cursor:pointer;
+  background:#07060b url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23D4AF6A' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 10px center/16px}
+dialog select option{background:#0d0b12;color:var(--ink)}
+dialog input[type=number]::-webkit-inner-spin-button{opacity:0}
+.ai-grid{display:grid;grid-template-columns:84px 1fr;gap:10px 14px;align-items:center;margin-top:10px}
+.ai-grid span{color:var(--mute);font-size:13px}
+.hint{display:flex;gap:8px;align-items:flex-start;margin:12px 0 0;color:var(--mute);font-size:12px;line-height:1.6}
+.hint .ic{margin-top:2px;color:#B08A3E}
+/* トグルスイッチ(チェックボックスの代わり) */
+.switch{display:flex;align-items:center;gap:12px;margin:14px 0 0;cursor:pointer;color:var(--ink);font-size:13px}
+.switch input{position:absolute;opacity:0;pointer-events:none}
+.switch .tr{flex:none;width:42px;height:24px;border-radius:12px;border:1px solid #D4AF6A66;background:#07060b;position:relative;transition:.2s}
+.switch .tr::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#8A8272;transition:.2s}
+.switch input:checked+.tr{border-color:var(--gold);background:#D4AF6A26;box-shadow:0 0 14px -4px var(--gold)}
+.switch input:checked+.tr::after{left:21px;background:linear-gradient(180deg,#FFF1C7,#D4AF6A)}
+.switch input:focus-visible+.tr{outline:2px solid #FFF1C7;outline-offset:3px}
+/* 環境チェックの結果 */
+.chk{display:grid;gap:6px;margin-top:12px}
+.chk:empty{display:none}
+.chk .r{display:grid;grid-template-columns:22px 150px 1fr;gap:10px;align-items:start;padding:8px 12px;border-radius:5px;background:#ffffff08;font-size:13px}
+.chk .r b{font-weight:600;color:var(--ink)}.chk .r span.d{color:var(--mute)}
+.chk .ok .ic{color:#34D399}.chk .ng .ic{color:#F0364F}.chk .skip .ic{color:var(--mute)}.chk .ng span.d{color:#F4A3AF}
+/* 保存・エラーのお知らせ */
+.banner{display:flex;gap:12px;align-items:flex-start;padding:12px 16px;border-radius:6px;border:1px solid;font-size:13px;line-height:1.6;animation:pop .2s ease-out}
+.banner[hidden]{display:none}.banner b{display:block;letter-spacing:.06em}.banner small{color:inherit;opacity:.8}
+.banner.ok{color:#8CEBC4;border-color:#34D39966;background:linear-gradient(90deg,#34D3991F,#34D39908)}
+.banner.err{color:#FFB3BE;border-color:#F0364F77;background:linear-gradient(90deg,#F0364F26,#F0364F0A)}
+.dlg-foot{display:flex;gap:10px;justify-content:flex-end;align-items:center;padding:14px 24px;border-top:1px solid #D4AF6A33;background:#00000066}
+.dlg-foot .sp{flex:1}
+.btn.gold{color:#1a1206;font-weight:700;background:linear-gradient(180deg,#F3E2B0,#C9A04E) padding-box,linear-gradient(180deg,#FFF6D8,#8A6A2F) border-box}
+.btn.gold:hover{box-shadow:0 0 26px -4px var(--gold);filter:brightness(1.06)}
+.btn.ghost{background:transparent padding-box,linear-gradient(180deg,#D4AF6A66,#D4AF6A22) border-box;color:#E9D5A1}
 #stop[hidden]{display:none}
 .meta{width:100%;text-align:center;color:var(--mute);font-size:13px;display:flex;gap:18px;justify-content:center;flex-wrap:wrap}
 .meta .ng{color:#F0364F;font-weight:700}.meta .ok{color:#34D399}
@@ -152,24 +204,45 @@ body[data-crystal=off] .halo{opacity:.08}body[data-crystal=off] .floor{opacity:.
   </main>
   <section class="log" id="log"></section>
 </div>
-<dialog id="dlg">
-  <h2><span class="ic" data-i="sliders"></span> 設定</h2>
-  <label for="s-owner">Project のオーナー</label><input id="s-owner" type="text" autocomplete="off">
-  <label for="s-num">Project の番号</label><input id="s-num" type="number" min="1">
-  <label for="s-repos">許可するリポジトリ(1 行に 1 つ。例: オーナー/名前)</label><textarea id="s-repos" rows="3"></textarea>
-  <label for="s-int">確認の間隔(秒。10〜3600)</label><input id="s-int" type="number" min="10" max="3600">
-  <label>使う AI(工程ごと)</label>
-  <div class="ai-grid">
-    <span>実装</span><select id="s-ai-implement"></select>
-    <span>テスト</span><select id="s-ai-test"></select>
-    <span>レビュー</span><select id="s-ai-review"></select>
+<dialog id="dlg" aria-labelledby="dlg-title">
+  <div class="dlg-head">
+    <h2 id="dlg-title"><span class="ic" data-i="sliders"></span>設定</h2>
+    <button id="s-x" class="x" type="button" aria-label="閉じる"><span class="ic" data-i="cancel"></span></button>
   </div>
-  <p class="hint">Codex と Claude Code を、工程ごとに選べます。環境変数 DM_AGENTS を指定している場合は、そちらが優先されます。</p>
-  <label class="chkline"><input id="s-notify" type="checkbox"><span class="ic" data-i="bell"></span> Windows 通知を出す(OFF でも人間待ちは画面に残ります)</label>
-  <p class="hint">保存した設定は、アプリを再起動すると反映されます。</p>
-  <div class="chk" id="chk"></div>
-  <div class="dlg-msg" id="s-msg"></div>
-  <div class="act"><button id="s-check" class="btn sm" type="button"><span class="ic" data-i="pulse"></span>環境チェック</button><button id="s-cancel" class="btn sm" type="button">閉じる</button><button id="s-save" class="btn sm" type="button"><span class="ic" data-i="save"></span>保存</button></div>
+  <div class="dlg-body">
+    <section class="sec">
+      <h3>GitHub</h3>
+      <label for="s-owner">Project のオーナー</label><input id="s-owner" type="text" autocomplete="off">
+      <label for="s-num">Project の番号</label><input id="s-num" type="number" min="1">
+      <label for="s-repos">許可するリポジトリ(1 行に 1 つ。例: オーナー/名前)</label><textarea id="s-repos" rows="3"></textarea>
+      <label for="s-int">確認の間隔(秒。10〜3600)</label><input id="s-int" type="number" min="10" max="3600">
+    </section>
+    <section class="sec">
+      <h3>使う AI</h3>
+      <div class="ai-grid">
+        <span>実装</span><select id="s-ai-implement" aria-label="実装に使う AI"></select>
+        <span>テスト</span><select id="s-ai-test" aria-label="テストに使う AI"></select>
+        <span>レビュー</span><select id="s-ai-review" aria-label="レビューに使う AI"></select>
+      </div>
+      <p class="hint"><span class="ic" data-i="help"></span>環境変数 DM_AGENTS を指定している場合は、そちらが優先されます。</p>
+    </section>
+    <section class="sec">
+      <h3>通知</h3>
+      <label class="switch"><input id="s-notify" type="checkbox"><span class="tr"></span><span>Windows 通知を出す<br><small style="color:var(--mute)">OFF でも、人間待ちは画面に残ります</small></span></label>
+    </section>
+    <section class="sec">
+      <h3>環境</h3>
+      <p class="hint" style="margin-top:10px"><span class="ic" data-i="pulse"></span>git・GitHub・Codex・Claude Code が使える状態かを確かめます。</p>
+      <div class="chk" id="chk" aria-live="polite"></div>
+    </section>
+    <div class="banner" id="s-msg" hidden role="status"></div>
+  </div>
+  <div class="dlg-foot">
+    <button id="s-check" class="btn sm ghost" type="button"><span class="ic" data-i="pulse"></span>環境チェック</button>
+    <span class="sp"></span>
+    <button id="s-cancel" class="btn sm ghost" type="button">閉じる</button>
+    <button id="s-save" class="btn sm gold" type="button"><span class="ic" data-i="save"></span>保存する</button>
+  </div>
 </dialog>
 <script>
 // クリスタルの面(上6枚・下6枚)を作る
@@ -331,20 +404,33 @@ $("gear").onclick = async () => {
     for (const [v, name] of [["codex", "Codex"], ["claude", "Claude Code"]]) { const o = el("option", "", name); o.value = v; sel.append(o); }
     sel.value = (s.agents || {})[st] || "codex";
   }
-  $("s-notify").checked = s.notify !== false; $("s-msg").textContent = ""; $("dlg").showModal();
+  $("s-notify").checked = s.notify !== false; banner(null); $("chk").replaceChildren(); $("dlg").showModal();
 };
+// お知らせの帯(成功・エラー)。外部の文字は textContent だけで入れる
+function banner(kind, title, sub) {
+  const m = $("s-msg"); m.replaceChildren(); m.hidden = !kind; if (!kind) return;
+  m.className = "banner " + kind;
+  const body = el("div"); body.append(el("b", "", title)); if (sub) body.append(el("small", "", sub));
+  m.append(ic(kind === "ok" ? "done" : "warn"), body);
+}
 $("s-check").onclick = async () => {
-  const box = $("chk"); box.replaceChildren(el("div", "skip", "確認中…"));
+  const box = $("chk"); box.replaceChildren(); const w = el("div", "r skip"); w.append(ic("clock"), el("b", "", "確認中"), el("span", "d", "しばらくお待ちください")); box.append(w);
   const rows = await api().check_environment(); box.replaceChildren();
-  for (const c of rows) box.append(lab({ok: "done", ng: "blocked", skip: "clock"}[c.state], `${c.name}: ${c.detail}`, c.state));
+  for (const c of rows) {
+    const r = el("div", "r " + c.state); r.append(ic({ok: "done", ng: "blocked", skip: "clock"}[c.state]), el("b", "", c.name), el("span", "d", c.detail));
+    box.append(r);
+  }
 };
-$("s-cancel").onclick = () => $("dlg").close();
+const closeDlg = () => $("dlg").close();
+$("s-cancel").onclick = closeDlg; $("s-x").onclick = closeDlg;
+$("dlg").addEventListener("click", e => { if (e.target === $("dlg")) closeDlg(); });   // 枠の外を押すと閉じる
 $("s-save").onclick = async () => {
   const r = await api().save_settings({owner: $("s-owner").value, project_number: $("s-num").value,
     repos: $("s-repos").value, interval_seconds: $("s-int").value, notify: $("s-notify").checked,
     agents: {implement: $("s-ai-implement").value, test: $("s-ai-test").value, review: $("s-ai-review").value}});
-  const m = $("s-msg"); m.textContent = r.ok ? "保存しました。再起動すると反映されます。" : r.error;
-  m.style.color = r.ok ? "#34D399" : "#F0364F";
+  if (r.ok) banner("ok", "保存しました", "アプリを再起動すると反映されます。");
+  else banner("err", "保存できませんでした", r.error);
+  const body = document.querySelector(".dlg-body"); body.scrollTo({top: body.scrollHeight, behavior: "smooth"});   // 中身だけを動かす(枠は動かさない)
 };
 window.addEventListener("pywebviewready", load);
 setInterval(() => state && renderMeta(), 1000);
