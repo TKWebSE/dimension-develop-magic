@@ -4,6 +4,7 @@ from dimension_magic.core.orchestrator import Orchestrator
 from dimension_magic.core.store import MemoryStore
 from dimension_magic.gui.api import Api
 from dimension_magic.gui.app import run
+from dimension_magic.integrations.doctor import run_checks
 from dimension_magic.integrations.git.workspace import GitWorkspace
 from dimension_magic.integrations.github.client import GitHubClient
 from dimension_magic.integrations.github.tracker import GitHubTracker
@@ -24,7 +25,9 @@ def build_api(config: Config | None = None) -> Api:
         Notifier() if cfg.notify else NullNotifier(),
         JsonStore(cfg.base_dir / "records.json"), interval=cfg.interval_seconds,
     )
-    return Api(orch.snapshot, Monitor(orch, cfg.interval_seconds), settings=settings)
+    agents = agents_from_env(cfg.agents)
+    return Api(orch.snapshot, Monitor(orch, cfg.interval_seconds), settings=settings,
+               checker=lambda: run_checks(cfg.owner, cfg.project_number, set(agents.values())))
 
 
 def main() -> int:

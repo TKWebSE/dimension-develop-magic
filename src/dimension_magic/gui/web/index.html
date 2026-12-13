@@ -26,7 +26,8 @@ dialog{background:var(--card);color:var(--ink);border:1px solid var(--gold);bord
 dialog::backdrop{background:#000000B3}
 dialog label{display:block;margin:12px 0 4px;color:#E9D5A1;font-size:13px}
 dialog input[type=text],dialog input[type=number],dialog textarea{width:100%;padding:8px 10px;background:#08070B;color:var(--ink);border:1px solid #D4AF6A55;border-radius:3px;font:inherit}
-dialog .hint{color:var(--mute);font-size:12px}.dlg-msg{min-height:22px;margin-top:10px;font-weight:700}
+dialog .hint{color:var(--mute);font-size:12px}.chk{margin:10px 0;display:grid;gap:4px;font-size:13px}.chk .ng{color:#F0364F}.chk .ok{color:#34D399}.chk .skip{color:var(--mute)}
+.dlg-msg{min-height:22px;margin-top:10px;font-weight:700}
 dialog .act{display:flex;gap:10px;justify-content:flex-end;margin-top:14px}
 dialog .act button{padding:8px 20px;border:1px solid var(--gold);border-radius:3px;background:transparent;color:#F5EBD0}
 #stop{height:48px;padding:0 20px;border:1px solid #F0364F;border-radius:2px;background:#B3001B26;color:#FFD9DE;letter-spacing:.1em}
@@ -133,8 +134,9 @@ body[data-crystal=off] .halo{opacity:.08}body[data-crystal=off] .floor{opacity:.
   <label for="s-int">確認の間隔(秒。10〜3600)</label><input id="s-int" type="number" min="10" max="3600">
   <label><input id="s-notify" type="checkbox"> 🔔 Windows 通知を出す(OFF でも人間待ちは画面に残ります)</label>
   <p class="hint">保存した設定は、アプリを再起動すると反映されます。</p>
+  <div class="chk" id="chk"></div>
   <div class="dlg-msg" id="s-msg"></div>
-  <div class="act"><button id="s-cancel" type="button">閉じる</button><button id="s-save" type="button">💾 保存</button></div>
+  <div class="act"><button id="s-check" type="button">🩺 環境チェック</button><button id="s-cancel" type="button">閉じる</button><button id="s-save" type="button">💾 保存</button></div>
 </dialog>
 <script>
 // クリスタルの面(上6枚・下6枚)を作る
@@ -249,6 +251,11 @@ $("gear").onclick = async () => {
   $("s-owner").value = s.owner || ""; $("s-num").value = s.project_number || "";
   $("s-repos").value = (s.repos || []).join("\n"); $("s-int").value = s.interval_seconds || 30;
   $("s-notify").checked = s.notify !== false; $("s-msg").textContent = ""; $("dlg").showModal();
+};
+$("s-check").onclick = async () => {
+  const box = $("chk"); box.replaceChildren(el("div", "skip", "確認中…"));
+  const rows = await api().check_environment(); box.replaceChildren();
+  for (const c of rows) box.append(el("div", c.state, `${{ok: "✅", ng: "❌", skip: "➖"}[c.state]} ${c.name}: ${c.detail}`));
 };
 $("s-cancel").onclick = () => $("dlg").close();
 $("s-save").onclick = async () => {

@@ -111,6 +111,9 @@ commit: 対象コミット
 - 設定画面（⚙）でProjectのオーナー・番号、許可リポジトリ、確認間隔（10〜3600秒）、Windows通知のON/OFFを変えられる。`%LOCALAPPDATA%\DimensionDevelopMagic\settings.json` に保存し、再起動後に反映する。値は保存前にPython側で検証する
 - 通知をOFFにしても、人間待ちはGUIの一覧に残る
 
+## 環境チェック
+設定画面の「環境チェック」で、git・GitHub CLI・GitHubログイン・Projectの読み取り・Codex・Claude Code（設定で使うものだけ）が使える状態かを確かめ、足りないものは直し方を出す。AIを起動する前の確認用。
+
 ## 外部からの入力
 外部からの入力は許可しない。本人と AI が作成した Issue・コメント・PR だけを扱う。
 
