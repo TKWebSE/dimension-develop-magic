@@ -9,6 +9,7 @@
 import os
 import shutil
 import subprocess
+import threading
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -38,13 +39,19 @@ class ProcessJob:
     """起動済みの AI 1 回分。wait で終わりを待ち、kill で止める。"""
 
     def __init__(self, proc: subprocess.Popen, prompt: str, timeout_seconds: int):
-        self._proc, self._prompt, self._timeout = proc, prompt, timeout_seconds
+        self._proc, self._timeout = proc, timeout_seconds
         self._began = time.monotonic()
+        # 指示文は起動の直後に渡す。wait まで待つと、その間に Claude Code が「標準入力が来ない」と
+        # 3 秒で諦めて異常終了する(起動後に Status を更新している間など)。
+        stdin = getattr(proc, "stdin", None)
+        if stdin is not None:
+            proc.stdin = None   # 以降の communicate は標準入力に触らない(こちらで閉じる)
+            threading.Thread(target=_feed, args=(stdin, prompt), name="feed-stdin", daemon=True).start()
 
     def wait(self) -> RunResult:
         """終了まで待つ。制限時間を超えたらプロセスごと止める。"""
         try:
-            out, err = self._proc.communicate(self._prompt, timeout=self._timeout)
+            out, err = self._proc.communicate(timeout=self._timeout)
         except subprocess.TimeoutExpired:
             self.kill()
             out, err = self._proc.communicate()
@@ -61,6 +68,20 @@ class ProcessJob:
                            capture_output=True, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         else:
             self._proc.kill()
+
+
+def _feed(stdin, prompt: str) -> None:
+    """標準入力へ指示文を書いて閉じる。相手が先に終わっていても(壊れたパイプ)、何もせず終える。"""
+    try:
+        stdin.write(prompt)
+        stdin.flush()
+    except OSError:
+        pass
+    finally:
+        try:
+            stdin.close()
+        except OSError:
+            pass
 
 
 def resolve_command(command: tuple[str, ...]) -> list[str]:
