@@ -15,7 +15,7 @@ SATURATED_WAIT = 300.0
 class Monitor:
     """ON のあいだ、interval 秒ごとに Project を確認する。"""
 
-    def __init__(self, orchestrator: Orchestrator, interval: float = 30.0):
+    def __init__(self, orchestrator: Orchestrator, interval: float = 120.0):
         self._o, self._interval = orchestrator, interval
         self._stop = threading.Event()
         self._wake = threading.Event()   # 「今すぐ確認」や作業の完了で、待ちを切り上げる

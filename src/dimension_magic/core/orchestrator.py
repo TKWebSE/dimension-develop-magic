@@ -33,6 +33,7 @@ _RANK = {Stage.REVIEW: 3, Stage.TEST: 2, Stage.IMPLEMENT: 1}
 _ERRORS = {Outcome.START_FAILED, Outcome.TIMEOUT, Outcome.CRASHED}
 _HIDDEN = {Status.BACKLOG, Status.NOT_PLANNED}   # 画面の一覧に出さない Status
 _DONE_SHOWN = 5                                  # 一覧に出す Done の件数
+IDLE_MIN_INTERVAL = 120.0                        # 作業が無いときの確認間隔の下限(秒)。設定が短くても、これより頻繁には確認しない
 _UPDATE_TRIES = 3                                # Status 更新の再試行回数
 
 
@@ -45,7 +46,7 @@ class Orchestrator:
 
     def __init__(self, tracker: Tracker, workspace: Workspace, agent: Agent, notifier: Notifier,
                  store: Store, clock: Callable[[], float] = time.time,
-                 sleep: Callable[[float], None] = time.sleep, interval: float = 30.0,
+                 sleep: Callable[[float], None] = time.sleep, interval: float = 120.0,
                  parallel: bool = False, idle_interval: float | None = None):
         self.tracker, self.workspace, self.agent = tracker, workspace, agent
         self.notifier, self.store = notifier, store
@@ -53,7 +54,7 @@ class Orchestrator:
         self._checked_at, self._conn_error = 0.0, ""
         self._parallel = parallel
         # 待ちも実行中も無いときの確認間隔。呼び出し回数を節約するため、通常の間隔より長くする
-        self._idle_interval = idle_interval if idle_interval is not None else interval * 4
+        self._idle_interval = idle_interval if idle_interval is not None else max(interval, IDLE_MIN_INTERVAL)
         self._lock = threading.Lock()     # 下の 3 つと _tasks を、複数の作業スレッドから守る
         self._jobs: dict[Stage, object] = {}   # 工程ごとの実行中の AI(停止操作用)
         self._stopped: set[Stage] = set()      # 御主人様が停止を押した工程

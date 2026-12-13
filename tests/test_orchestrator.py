@@ -383,8 +383,9 @@ def test_parallel_stop_running_stops_every_stage():
 # ---- 確認の間隔・Blocked から戻したときの表示 ----
 def test_next_wait_is_longer_when_idle_and_normal_when_busy():
     o, tr, ws, ag, nt, st = make([task(1, Status.BACKLOG)], [])
+    o._interval, o._idle_interval = 30.0, 120.0                           # 設定が短い場合(30 秒)を想定
     o.tick()
-    assert o.next_wait() == 120.0 and o.snapshot().interval == 120.0      # 何も無ければ 30 秒の 4 倍
+    assert o.next_wait() == 120.0 and o.snapshot().interval == 120.0      # 何も無ければ 2 分以上
     tr.tasks[1] = task(1, Status.READY_IMPLEMENT)
     o._tasks = tr.list_tasks()
     assert o.next_wait() == 30.0                                         # 待ちがあれば通常の間隔
