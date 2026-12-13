@@ -1,3 +1,4 @@
+﻿# ※このファイルは UTF-8(BOM付き)で保存すること。BOM が無いと Windows 標準の PowerShell 5.1 で日本語が化ける。
 # ローカル(Windows)で動かすための準備と起動。PowerShell で、リポジトリの直下から実行する。
 #   使い方:  .\scripts\setup.ps1          準備してテストを実行し、画面を起動する
 #            .\scripts\setup.ps1 -NoRun   準備とテストだけ行う
@@ -19,7 +20,7 @@ $ver = python -c "import sys; print(sys.version_info >= (3, 11))"
 if ($ver -ne "True") { throw "Python 3.11 以上が必要です。" }
 
 # GitHub にログイン済みか確認する(ログインはご自身で行う。認証情報はここでは扱わない)
-gh auth status 2>$null
+cmd /c "gh auth status >nul 2>&1"
 if ($LASTEXITCODE -ne 0) { throw "GitHub にログインしてください: gh auth login" }
 
 # Project を読み書きする権限(project)を追加する。ブラウザが開くので、案内に従う
