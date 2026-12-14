@@ -391,7 +391,7 @@ function render() {
       links.append(b);
     }
     if (cur.status === "Ready to merge" && cur.pr_url) {
-      const mb = el("button", "btn"); mb.type = "button"; mb.append(ic("check"), "マージする");
+      const mb = el("button", "btn sm"); mb.type = "button"; mb.append(ic("check"), "マージする");
       let armed = false;   // 1 回目は確認、2 回目で実行(押し間違い防止)
       mb.onclick = async () => {
         if (!api()) return;
@@ -403,7 +403,7 @@ function render() {
       links.append(mb);
     }
     if (cur.status === "Blocked") {
-      const rb = el("button", "btn"); rb.type = "button"; rb.append(ic("check"), "Ready に戻す");
+      const rb = el("button", "btn sm"); rb.type = "button"; rb.append(ic("check"), "Ready に戻す");
       let armed = false;   // 1 回目は確認、2 回目で実行
       rb.onclick = async () => {
         if (!api()) return;
