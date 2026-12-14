@@ -174,6 +174,9 @@ body[data-crystal=off] .halo{opacity:.08}body[data-crystal=off] .floor{opacity:.
 @keyframes pulse{50%{scale:.88}}
 @keyframes turn{to{transform:rotate(-360deg)}}
 @keyframes floor{from{transform:translateY(150px) rotateX(74deg) rotate(0)}to{transform:translateY(150px) rotateX(74deg) rotate(360deg)}}
+.spin{display:inline-block;width:14px;height:14px;margin-right:8px;vertical-align:-2px;border:2px solid #D4AF6A55;border-top-color:var(--gold);border-radius:50%;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.btn:disabled{opacity:.8;cursor:progress}
 @media (prefers-reduced-motion:reduce){*{animation:none!important}}
 </style>
 </head>
@@ -325,7 +328,7 @@ function track(i, withNames) {
   if (withNames) t.append(el("b", "", n === 4 ? "すべて完了" : `${STEPS[n]}の段階`));
   return t;
 }
-let state = null, selected = null, stateAt = Date.now();
+let state = null, selected = null, busy = {}, armed = {}, fails = {}, stateAt = Date.now();
 const api = () => window.pywebview && window.pywebview.api;
 const mmss = s => `${Math.floor(s / 60)}分${String(s % 60).padStart(2, "0")}秒`;
 // 外部由来の文字列(Issue のタイトル等)は textContent だけで表示する(HTML として解釈しない)
@@ -390,30 +393,31 @@ function render() {
       b.onclick = () => api() && api().open_link(url);
       links.append(b);
     }
-    if (cur.status === "Ready to merge" && cur.pr_url) {
-      const mb = el("button", "btn sm"); mb.type = "button"; mb.append(ic("check"), "マージする");
-      let armed = false;   // 1 回目は確認、2 回目で実行(押し間違い防止)
-      mb.onclick = async () => {
-        if (!api()) return;
-        if (!armed) { armed = true; mb.replaceChildren(ic("check"), "本当にマージしますか?もう一度押すと実行"); setTimeout(() => { if (armed && mb.isConnected) { armed = false; mb.replaceChildren(ic("check"), "マージする"); } }, 6000); return; }
-        mb.disabled = true; mb.replaceChildren("マージ中…");
-        const r = await api().merge_pr(cur.pr_url);
-        if (r.ok) { await load(); } else { mb.disabled = false; armed = false; mb.replaceChildren(ic("check"), "マージする"); links.append(el("div", "note", r.error)); }
-      };
-      links.append(mb);
-    }
-    if (cur.status === "Blocked") {
-      const rb = el("button", "btn sm"); rb.type = "button"; rb.append(ic("check"), "Ready に戻す");
-      let armed = false;   // 1 回目は確認、2 回目で実行
-      rb.onclick = async () => {
-        if (!api()) return;
-        if (!armed) { armed = true; rb.replaceChildren(ic("check"), "実装待ちに戻しますか?もう一度押すと実行"); setTimeout(() => { if (armed && rb.isConnected) { armed = false; rb.replaceChildren(ic("check"), "Ready に戻す"); } }, 6000); return; }
-        rb.disabled = true; rb.replaceChildren("戻しています…");
-        const r = await api().reopen(cur.key);
-        if (r.ok) { await load(); } else { rb.disabled = false; armed = false; rb.replaceChildren(ic("check"), "Ready に戻す"); links.append(el("div", "note", r.error)); }
-      };
-      links.append(rb);
-    }
+    // 実行中の操作(マージ・Ready に戻す)。画面が 3 秒ごとに作り直されても、ぐるぐるを出し続ける
+    const act = (kind, label, run) => {
+      const btn = el("button", "btn sm"); btn.type = "button";
+      if (busy[cur.key] === kind) { btn.disabled = true; btn.append(el("span", "spin"), kind === "merge" ? "マージ中…" : "戻しています…"); }
+      else {
+        btn.append(ic("check"), label);
+        btn.onclick = async () => {
+          if (!api()) return;
+          if (armed[cur.key] !== kind) {   // 1 回目は確認、2 回目で実行(押し間違い防止)
+            armed[cur.key] = kind; btn.replaceChildren(ic("check"), "もう一度押すと実行します");
+            setTimeout(() => { if (armed[cur.key] === kind) { delete armed[cur.key]; if (btn.isConnected) btn.replaceChildren(ic("check"), label); } }, 6000);
+            return;
+          }
+          delete armed[cur.key]; const key = cur.key; busy[key] = kind; render();
+          const r = await run();
+          delete busy[key];
+          if (r.ok) delete fails[key]; else fails[key] = r.error;
+          await load();
+        };
+      }
+      links.append(btn);
+      if (fails[cur.key] && busy[cur.key] !== kind) links.append(el("div", "note", fails[cur.key]));
+    };
+    if (cur.status === "Ready to merge" && cur.pr_url) act("merge", "マージする", () => api().merge_pr(cur.pr_url));
+    if (cur.status === "Blocked") act("ready", "Ready に戻す", () => api().reopen(cur.key));
     if (links.children.length) d.append(links);
   }
   else d.append(el("h2", "", "Issue はありません"), el("div", "", "次の確認を待っています。"));
