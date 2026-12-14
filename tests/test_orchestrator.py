@@ -1,6 +1,7 @@
 """監視の本体のテスト。GitHub・git・Codex・通知は偽物に差し替え、工程の流れを確かめる。"""
 from pathlib import Path
 
+from dimension_magic.core.store import TaskRecord
 from dimension_magic.core.orchestrator import Orchestrator
 from dimension_magic.core.ports import AgentRun, StartFailed, Task
 from dimension_magic.core.status import Status
@@ -27,6 +28,14 @@ class FakeTracker:
         self.tasks[task.number] = Task(**{**task.__dict__, "status": status})
 
     pr = "open"
+    merged = ()
+
+    def merge_pr(self, url):
+        self.merged = (*self.merged, url)
+        if self.fail_merge:
+            raise RuntimeError("競合")
+
+    fail_merge = False
     notes = ()
     prompts_seen = None
 
@@ -442,3 +451,25 @@ def test_reopen_returns_blocked_to_ready_and_clears_failure():
     rec = st.get("o/r#1")
     assert (rec.retries, rec.blocked, rec.error, rec.note) == (0, False, False, "")
     assert o.reopen("o/r#99") is False
+
+
+def _at_merge(auto):
+    tr, ws, ag, nt, st = FakeTracker([task(status=Status.READY_MERGE)]), FakeWorkspace(True), FakeAgent([]), FakeNotifier(), MemoryStore()
+    st.put(TaskRecord(key="o/r#1", pr_url="https://github.com/o/r/pull/1"))
+    return Orchestrator(tr, ws, ag, nt, st, sleep=lambda s: None, auto_merge=auto), tr, st
+
+
+def test_auto_merge_on_merges_once_and_off_does_not():
+    o, tr, st = _at_merge(True)
+    o.tick(); o.tick()
+    assert tr.merged == ("https://github.com/o/r/pull/1",)   # 1 回だけ
+    o2, tr2, _ = _at_merge(False)
+    o2.tick()
+    assert tr2.merged == ()
+
+
+def test_auto_merge_failure_is_recorded_not_repeated():
+    o, tr, st = _at_merge(True)
+    tr.fail_merge = True
+    o.tick(); o.tick()
+    assert len(tr.merged) == 1 and "自動マージできませんでした" in st.get("o/r#1").note

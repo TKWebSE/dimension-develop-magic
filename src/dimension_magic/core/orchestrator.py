@@ -48,12 +48,15 @@ class Orchestrator:
     def __init__(self, tracker: Tracker, workspace: Workspace, agent: Agent, notifier: Notifier,
                  store: Store, clock: Callable[[], float] = time.time,
                  sleep: Callable[[float], None] = time.sleep, interval: float = 120.0,
-                 parallel: bool = False, idle_interval: float | None = None):
+                 parallel: bool = False, idle_interval: float | None = None,
+                 auto_merge: bool = False):
         self.tracker, self.workspace, self.agent = tracker, workspace, agent
         self.notifier, self.store = notifier, store
         self._clock, self._sleep, self._interval = clock, sleep, interval
         self._checked_at, self._conn_error = 0.0, ""
         self._parallel = parallel
+        self._auto_merge = auto_merge            # Ready to merge の PR を自動でマージする(設定で切り替え)
+        self._merge_tried: set[str] = set()      # 自動マージを試した PR(失敗を繰り返さない。再起動で解除)
         # 待ちも実行中も無いときの確認間隔。呼び出し回数を節約するため、通常の間隔より長くする
         self._idle_interval = idle_interval if idle_interval is not None else max(interval, IDLE_MIN_INTERVAL)
         self._lock = threading.Lock()     # 下の 3 つと _tasks を、複数の作業スレッドから守る
@@ -189,6 +192,16 @@ class Orchestrator:
                     self.store.put(rec)
                     self.notifier.clear(t.number)
                     self.log(f"#{t.number} のマージを確認し、完了にしました")
+                elif state == "open" and self._auto_merge and rec.pr_url not in self._merge_tried:
+                    # 設定でオートマージが ON のとき、レビューまで合格した PR をマージする。失敗は 1 回だけ記録して人へ任せる
+                    self._merge_tried.add(rec.pr_url)
+                    try:
+                        self.tracker.merge_pr(rec.pr_url)
+                        self.log(f"#{t.number} の PR を自動でマージしました")
+                    except Exception as e:  # noqa: BLE001
+                        rec.note = "自動マージできませんでした。競合などがないか PR を確認し、手動でマージしてください"
+                        self.store.put(rec)
+                        self.log(f"#{t.number} の自動マージに失敗しました: {e}")
                 elif state == "closed":
                     rec.error, rec.note = True, "PR がマージされずに閉じられています。確認してください"
                     self.store.put(rec)
