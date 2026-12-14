@@ -91,7 +91,7 @@ class Orchestrator:
         # 並び: 対応が必要(エラー・人間待ち)→実行中→AI の待ち→Done。同じ中では優先度の高い順、番号の小さい順
         def order(i: ViewItem):
             kind = item_kind(i.status, i.error)
-            return ({"err": 0, "wait": 0, "run": 1}.get(kind, 2), -i.priority, i.repo, i.number)
+            return ({"err": 0, "wait": 0, "run": 1, "retry": 1}.get(kind, 2), -i.priority, i.repo, i.number)
         done = sorted((i for i in items if i.status is Status.DONE), key=lambda i: -i.number)[:_DONE_SHOWN]
         rest = sorted((i for i in items if i.status is not Status.DONE), key=order)
         return Snapshot(items=rest + done, log=list(self._log)[::-1], checked_at=self._checked_at,
