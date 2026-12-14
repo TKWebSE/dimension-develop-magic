@@ -49,7 +49,7 @@ def test_error_item_turns_crystal_red():
 
 def test_private_provider_is_not_public():
     # pywebview は公開メソッド・属性を JS へ出す。内部の provider は出さない名前であること
-    assert [n for n in dir(Api) if not n.startswith("_")] == ["check_environment", "check_now", "get_settings", "get_state", "open_link", "save_settings", "set_monitor", "stop_running"]
+    assert [n for n in dir(Api) if not n.startswith("_")] == ["check_environment", "check_now", "get_settings", "get_state", "merge_pr", "open_link", "save_settings", "set_monitor", "stop_running"]
 
 
 def test_open_link_allows_only_github_https():
@@ -110,3 +110,25 @@ def test_index_html_has_no_duplicate_top_level_declarations():
             for extra in re.findall(r",\s*(\w+)\s*=", line):   # let a = 1, b = 2 の 2 つ目以降
                 names[extra] += 1
     assert [n for n, c in names.items() if c > 1] == []
+
+
+def test_merge_pr_only_for_ready_to_merge_pr_in_view():
+    """マージは、画面にある「マージ判断待ち」の PR だけ。任意の URL は通さない。"""
+    url = "https://github.com/o/r/pull/7"
+    items = [ViewItem(1, "a", Status.READY_MERGE, pr_url=url), ViewItem(2, "b", Status.TEST, pr_url="https://github.com/o/r/pull/8")]
+    merged = []
+    api = Api(lambda: Snapshot(items), merger=merged.append)
+    assert api.merge_pr(url) == {"ok": True} and merged == [url]
+    assert api.merge_pr("https://github.com/o/r/pull/8")["ok"] is False   # まだ判断待ちではない
+    assert api.merge_pr("https://evil.example/o/r/pull/7")["ok"] is False
+    assert api.merge_pr("https://github.com/o/r/pull/9")["ok"] is False   # 一覧にない
+    assert merged == [url]
+
+
+def test_merge_pr_failure_hides_details():
+    url = "https://github.com/o/r/pull/7"
+    def boom(_): raise RuntimeError("token=secret")
+    api = Api(lambda: Snapshot([ViewItem(1, "a", Status.READY_MERGE, pr_url=url)]), merger=boom)
+    r = api.merge_pr(url)
+    assert r["ok"] is False and "secret" not in r["error"]
+    assert Api().merge_pr(url)["ok"] is False   # merger なし

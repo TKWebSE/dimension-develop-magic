@@ -382,6 +382,18 @@ function render() {
       b.onclick = () => api() && api().open_link(url);
       links.append(b);
     }
+    if (cur.status === "Ready to merge" && cur.pr_url) {
+      const mb = el("button", "btn"); mb.type = "button"; mb.append(ic("check"), "マージする");
+      let armed = false;   // 1 回目は確認、2 回目で実行(押し間違い防止)
+      mb.onclick = async () => {
+        if (!api()) return;
+        if (!armed) { armed = true; mb.replaceChildren(ic("check"), "本当にマージしますか?もう一度押すと実行"); setTimeout(() => { if (armed && mb.isConnected) { armed = false; mb.replaceChildren(ic("check"), "マージする"); } }, 6000); return; }
+        mb.disabled = true; mb.replaceChildren("マージ中…");
+        const r = await api().merge_pr(cur.pr_url);
+        if (r.ok) { await load(); } else { mb.disabled = false; armed = false; mb.replaceChildren(ic("check"), "マージする"); links.append(el("div", "note", r.error)); }
+      };
+      links.append(mb);
+    }
     if (links.children.length) d.append(links);
   }
   else d.append(el("h2", "", "Issue はありません"), el("div", "", "次の確認を待っています。"));

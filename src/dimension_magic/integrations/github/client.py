@@ -206,6 +206,10 @@ class GitHubClient:
         data = json.loads(self._run(["gh", "pr", "view", pr_url, "--json", "state"]))
         return {"MERGED": "merged", "CLOSED": "closed"}.get(str(data.get("state", "")).upper(), "open")
 
+    def merge_pr(self, pr_url: str) -> None:
+        """PR をマージする(通常のマージコミット)。御主人様が画面のボタンを押したときだけ呼ぶ。"""
+        self._run(["gh", "pr", "merge", pr_url, "--merge"])
+
     def mark_pr_ready(self, pr_url: str) -> None:
         """下書き PR をレビュー可能にする(マージはしない)。"""
         self._run(["gh", "pr", "ready", pr_url])
