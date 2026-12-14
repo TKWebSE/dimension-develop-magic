@@ -17,6 +17,7 @@ class Config:
     repos: tuple[str, ...] = ("*",)   # 既定は「Project に入っているものすべて」。毎回リポジトリを設定しなくてよい
     interval_seconds: float = 120.0
     auto_merge: bool = True       # レビュー合格(Ready to merge)の PR を、アプリが自動でマージする
+    auto_ready: bool = True       # 失敗で Blocked になった Issue を、自動で実装待ちへ戻す(回数に上限あり)
     notify: bool = True           # Windows 通知。OFF でも画面の人間待ち一覧には残る
     base_dir: Path = field(default_factory=data_dir)
     # 工程ごとに使う AI(codex / claude)。既定は全工程 Codex。環境変数 DM_AGENTS で変えられる

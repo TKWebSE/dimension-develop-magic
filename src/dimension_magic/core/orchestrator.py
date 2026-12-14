@@ -35,6 +35,7 @@ _ERRORS = {Outcome.START_FAILED, Outcome.TIMEOUT, Outcome.CRASHED}
 _HIDDEN = {Status.BACKLOG, Status.NOT_PLANNED}   # 画面の一覧に出さない Status
 _DONE_SHOWN = 5                                  # 一覧に出す Done の件数
 IDLE_MIN_INTERVAL = 120.0                        # 作業が無いときの確認間隔の下限(秒)。設定が短くても、これより頻繁には確認しない
+AUTO_READY_MAX = 2                               # 1 つの Issue を自動で Ready に戻す回数の上限(超えたら人に任せる)
 _UPDATE_TRIES = 3                                # Status 更新の再試行回数
 
 
@@ -49,13 +50,14 @@ class Orchestrator:
                  store: Store, clock: Callable[[], float] = time.time,
                  sleep: Callable[[float], None] = time.sleep, interval: float = 120.0,
                  parallel: bool = False, idle_interval: float | None = None,
-                 auto_merge: bool = False):
+                 auto_merge: bool = False, auto_ready: bool = False):
         self.tracker, self.workspace, self.agent = tracker, workspace, agent
         self.notifier, self.store = notifier, store
         self._clock, self._sleep, self._interval = clock, sleep, interval
         self._checked_at, self._conn_error = 0.0, ""
         self._parallel = parallel
         self._auto_merge = auto_merge            # Ready to merge の PR を自動でマージする(設定で切り替え)
+        self._auto_ready = auto_ready            # 失敗で Blocked になった Issue を自動で待ちへ戻す(上限 AUTO_READY_MAX 回)
         self._merge_tried: set[str] = set()      # 自動マージを試した PR(失敗を繰り返さない。再起動で解除)
         # 待ちも実行中も無いときの確認間隔。呼び出し回数を節約するため、通常の間隔より長くする
         self._idle_interval = idle_interval if idle_interval is not None else max(interval, IDLE_MIN_INTERVAL)
@@ -136,7 +138,7 @@ class Orchestrator:
             return False
         self._update_status(task, Status.READY_IMPLEMENT)
         rec = self.store.get(task.key)
-        rec.retries, rec.blocked, rec.error, rec.note = 0, False, False, ""
+        rec.retries, rec.blocked, rec.error, rec.note, rec.auto_returns = 0, False, False, "", 0
         self.store.put(rec)
         self.log(f"#{task.number} を実装待ちへ戻しました")
         return True
@@ -163,6 +165,7 @@ class Orchestrator:
             raise
         self._conn_error, self._checked_at = "", self._clock()
         self._clear_returned()
+        self._auto_ready_blocked()
 
     def _clear_returned(self) -> None:
         """Blocked にした Issue を、人が待ちへ戻したら、すぐに赤い表示とやり直し回数を消す。
@@ -176,6 +179,27 @@ class Orchestrator:
             if rec.blocked or rec.retries > MAX_RETRIES:
                 rec.retries, rec.blocked, rec.error, rec.note = 0, False, False, ""
                 self.store.put(rec)
+
+    def _auto_ready_blocked(self) -> None:
+        """失敗(再試行の上限超え・異常終了など)で Blocked になった Issue を、自動で実装待ちへ戻す。
+
+        御主人様の停止・要件の確認が必要なもの(error でない Blocked)は戻さない。
+        無限に繰り返さないよう、1 つの Issue につき AUTO_READY_MAX 回まで。
+        """
+        if not self._auto_ready:
+            return
+        for t in self._tasks:
+            if t.status is not Status.BLOCKED:
+                continue
+            rec = self.store.get(t.key)
+            if not (rec.blocked and rec.error) or rec.auto_returns >= AUTO_READY_MAX:
+                continue
+            n = rec.auto_returns + 1
+            if self.reopen(t.key):
+                rec = self.store.get(t.key)
+                rec.auto_returns = n
+                self.store.put(rec)
+                self.log(f"#{t.number} を自動で実装待ちへ戻しました({n}/{AUTO_READY_MAX} 回目)")
 
     def _confirm_merges(self) -> None:
         """マージ待ちの PR が実際にマージされたかを確かめ、確認できたら Done にする(AI は使わない)。"""

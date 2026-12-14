@@ -24,7 +24,7 @@ def build_api(config: Config | None = None) -> Api:
         GitHubTracker(client), GitWorkspace(cfg.base_dir / "work"), build_router(agents_from_env(cfg.agents)),
         Notifier() if cfg.notify else NullNotifier(),
         JsonStore(cfg.base_dir / "records.json"), interval=cfg.interval_seconds,
-        auto_merge=cfg.auto_merge, parallel=True,   # 実装・テスト・レビューを、工程ごとに 1 件ずつ同時に進める(最大 3 件)
+        auto_merge=cfg.auto_merge, auto_ready=cfg.auto_ready, parallel=True,   # 実装・テスト・レビューを、工程ごとに 1 件ずつ同時に進める(最大 3 件)
     )
     agents = agents_from_env(cfg.agents)
     return Api(orch.snapshot, Monitor(orch, cfg.interval_seconds), settings=settings,

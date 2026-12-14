@@ -234,6 +234,10 @@ body[data-crystal=off] .halo{opacity:.08}body[data-crystal=off] .floor{opacity:.
       <label class="switch"><input id="s-automerge" type="checkbox"><span class="tr"></span><span>レビュー合格の PR を自動でマージする<br><small style="color:var(--mute)">ON だと、Ready to merge になった PR をアプリがマージして完了にします。OFF なら御主人様が押すまで待ちます</small></span></label>
     </section>
     <section class="sec">
+      <h3>失敗したとき</h3>
+      <label class="switch"><input id="s-autoready" type="checkbox"><span class="tr"></span><span>失敗で止まった Issue を、自動で実装待ちへ戻す<br><small style="color:var(--mute)">1 つの Issue につき 2 回まで。それでも失敗するなら、御主人様の番にします。停止や要件の確認は戻しません</small></span></label>
+    </section>
+    <section class="sec">
       <h3>通知</h3>
       <label class="switch"><input id="s-notify" type="checkbox"><span class="tr"></span><span>Windows 通知を出す<br><small style="color:var(--mute)">OFF でも、人間待ちは画面に残ります</small></span></label>
     </section>
@@ -448,7 +452,7 @@ $("gear").onclick = async () => {
     for (const [v, name] of [["codex", "Codex"], ["claude", "Claude Code"]]) { const o = el("option", "", name); o.value = v; sel.append(o); }
     sel.value = (s.agents || {})[st] || "codex";
   }
-  $("s-notify").checked = s.notify !== false; $("s-automerge").checked = s.auto_merge !== false; banner(null); $("chk").replaceChildren(); $("dlg").showModal();
+  $("s-notify").checked = s.notify !== false; $("s-automerge").checked = s.auto_merge !== false; $("s-autoready").checked = s.auto_ready !== false; banner(null); $("chk").replaceChildren(); $("dlg").showModal();
 };
 // お知らせの帯(成功・エラー)。外部の文字は textContent だけで入れる
 function banner(kind, title, sub) {
@@ -470,7 +474,7 @@ $("s-cancel").onclick = closeDlg; $("s-x").onclick = closeDlg;
 $("dlg").addEventListener("click", e => { if (e.target === $("dlg")) closeDlg(); });   // 枠の外を押すと閉じる
 $("s-save").onclick = async () => {
   const r = await api().save_settings({owner: $("s-owner").value, project_number: $("s-num").value,
-    repos: $("s-repos").value, interval_seconds: $("s-int").value, notify: $("s-notify").checked, auto_merge: $("s-automerge").checked,
+    repos: $("s-repos").value, interval_seconds: $("s-int").value, notify: $("s-notify").checked, auto_merge: $("s-automerge").checked, auto_ready: $("s-autoready").checked,
     agents: {implement: $("s-ai-implement").value, test: $("s-ai-test").value, review: $("s-ai-review").value}});
   if (r.ok) banner("ok", "保存しました", "アプリを再起動すると反映されます。");
   else banner("err", "保存できませんでした", r.error);

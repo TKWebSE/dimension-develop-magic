@@ -19,6 +19,7 @@ class TaskRecord:
     pr_url: str = ""
     blocked: bool = False         # Blocked にした(人が待ち状態へ戻したら、やり直し回数を数え直す)
     error: bool = False           # エラーで止まっているか(クリスタルの赤)
+    auto_returns: int = 0         # 失敗で Blocked になったものを、自動で待ちへ戻した回数
     note: str = ""                # 画面に出す理由・留意点
 
     def to_dict(self) -> dict:
