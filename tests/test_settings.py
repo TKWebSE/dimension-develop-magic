@@ -89,3 +89,12 @@ def test_default_repos_is_all_and_old_default_is_migrated(tmp_path: Path):
     assert s.load().repos == ("*",)
     s.save({**GOOD, "repos": ["a/b"]})                                # 自分で選んだものは変えない
     assert s.load().repos == ("a/b",)
+
+
+def test_auto_merge_defaults_on_and_can_be_turned_off(tmp_path: Path):
+    s = SettingsStore(tmp_path / "s.json")
+    assert s.load().auto_merge is True                 # 初期値は ON
+    s.save({**GOOD, "auto_merge": False})
+    assert SettingsStore(tmp_path / "s.json").load().auto_merge is False
+    s.save(GOOD)                                       # 項目が無い保存は ON として扱う
+    assert s.load().auto_merge is True

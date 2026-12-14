@@ -29,3 +29,6 @@ class GitHubTracker:
 
     def mark_pr_ready(self, pr_url: str) -> None:
         self._c.mark_pr_ready(pr_url)
+
+    def merge_pr(self, pr_url: str) -> None:
+        self._c.merge_pr(pr_url)

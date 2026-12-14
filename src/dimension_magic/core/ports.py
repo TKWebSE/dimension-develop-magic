@@ -65,6 +65,9 @@ class Tracker(Protocol):
     def mark_pr_ready(self, pr_url: str) -> None:
         """下書き PR をレビュー可能にする。"""
 
+    def merge_pr(self, pr_url: str) -> None:
+        """PR をマージする(オートマージが ON のとき)。"""
+
 
 class Workspace(Protocol):
     def prepare(self, task: Task) -> Path:

@@ -230,6 +230,10 @@ body[data-crystal=off] .halo{opacity:.08}body[data-crystal=off] .floor{opacity:.
       <p class="hint"><span class="ic" data-i="help"></span>環境変数 DM_AGENTS を指定している場合は、そちらが優先されます。</p>
     </section>
     <section class="sec">
+      <h3>マージ</h3>
+      <label class="switch"><input id="s-automerge" type="checkbox"><span class="tr"></span><span>レビュー合格の PR を自動でマージする<br><small style="color:var(--mute)">ON だと、Ready to merge になった PR をアプリがマージして完了にします。OFF なら御主人様が押すまで待ちます</small></span></label>
+    </section>
+    <section class="sec">
       <h3>通知</h3>
       <label class="switch"><input id="s-notify" type="checkbox"><span class="tr"></span><span>Windows 通知を出す<br><small style="color:var(--mute)">OFF でも、人間待ちは画面に残ります</small></span></label>
     </section>
@@ -444,7 +448,7 @@ $("gear").onclick = async () => {
     for (const [v, name] of [["codex", "Codex"], ["claude", "Claude Code"]]) { const o = el("option", "", name); o.value = v; sel.append(o); }
     sel.value = (s.agents || {})[st] || "codex";
   }
-  $("s-notify").checked = s.notify !== false; banner(null); $("chk").replaceChildren(); $("dlg").showModal();
+  $("s-notify").checked = s.notify !== false; $("s-automerge").checked = s.auto_merge !== false; banner(null); $("chk").replaceChildren(); $("dlg").showModal();
 };
 // お知らせの帯(成功・エラー)。外部の文字は textContent だけで入れる
 function banner(kind, title, sub) {
@@ -466,7 +470,7 @@ $("s-cancel").onclick = closeDlg; $("s-x").onclick = closeDlg;
 $("dlg").addEventListener("click", e => { if (e.target === $("dlg")) closeDlg(); });   // 枠の外を押すと閉じる
 $("s-save").onclick = async () => {
   const r = await api().save_settings({owner: $("s-owner").value, project_number: $("s-num").value,
-    repos: $("s-repos").value, interval_seconds: $("s-int").value, notify: $("s-notify").checked,
+    repos: $("s-repos").value, interval_seconds: $("s-int").value, notify: $("s-notify").checked, auto_merge: $("s-automerge").checked,
     agents: {implement: $("s-ai-implement").value, test: $("s-ai-test").value, review: $("s-ai-review").value}});
   if (r.ok) banner("ok", "保存しました", "アプリを再起動すると反映されます。");
   else banner("err", "保存できませんでした", r.error);
