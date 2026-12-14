@@ -3,6 +3,7 @@
 今は「見本データ」を返す。実際の監視・実行(core と integrations をつなぐ処理)は別の Issue で
 実装し、provider を差し替えるだけで画面が動くようにしてある。
 """
+import re
 import webbrowser
 from typing import Callable, Protocol
 
@@ -40,12 +41,14 @@ class Api:
 
     def __init__(self, provider: Callable[[], Snapshot] = demo_snapshot, controller: Controller | None = None,
                  opener: Callable[[str], object] = webbrowser.open, settings=None,
-                 checker: Callable[[], list] | None = None):
+                 checker: Callable[[], list] | None = None,
+                 merger: Callable[[str], object] | None = None):
         self._provider = provider     # アンダースコア始まりは公開されない
         self._controller = controller  # None なら見本表示のみ(監視しない)
         self._opener = opener          # 既定のブラウザで開く(テストでは差し替える)
         self._settings = settings      # SettingsStore。None なら設定画面は使えない
         self._checker = checker        # 環境チェック。None なら使えない
+        self._merger = merger          # PR をマージする。None なら使えない
         self._on = False              # 初期状態は監視OFF(docs/requirements.md)
 
     def get_state(self) -> dict:
@@ -116,3 +119,23 @@ class Api:
             return False
         self._opener(url)
         return True
+
+    def merge_pr(self, url: str) -> dict:
+        """御主人様がボタンを押した PR をマージする。結果は {ok, error}。
+
+        画面に出ている「マージ判断待ち」の PR だけが対象(任意の URL はマージしない)。
+        """
+        if not self._merger:
+            return {"ok": False, "error": "マージは使えません。"}
+        ok_url = isinstance(url, str) and re.fullmatch(r"https://github\.com/[\w.-]+/[\w.-]+/pull/\d+", url)
+        target = [i for i in self._provider().items
+                  if i.pr_url == url and i.status is Status.READY_MERGE] if ok_url else []
+        if not target:
+            return {"ok": False, "error": "マージできる PR ではありません。"}
+        try:
+            self._merger(url)
+        except Exception:   # 失敗の詳細(認証情報を含みうる)は画面に出さない
+            return {"ok": False, "error": "マージできませんでした。競合や必要な確認が残っていないか、PR を開いて見てください。"}
+        if self._controller and self._on:
+            self._controller.check_now()   # マージ済みをすぐ確認して Done へ進める
+        return {"ok": True}

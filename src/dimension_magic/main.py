@@ -28,6 +28,7 @@ def build_api(config: Config | None = None) -> Api:
     )
     agents = agents_from_env(cfg.agents)
     return Api(orch.snapshot, Monitor(orch, cfg.interval_seconds), settings=settings,
+               merger=client.merge_pr,
                checker=lambda: run_checks(cfg.owner, cfg.project_number, set(agents.values())))
 
 
