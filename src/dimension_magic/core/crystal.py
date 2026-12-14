@@ -26,10 +26,10 @@ def crystal_state(on: bool, has_error: bool, statuses: Iterable[Status | None]) 
 
 
 def item_kind(status: Status | None, error: bool = False) -> str:
-    """Issue 行の見た目の種類: err(対応が必要な失敗) / retry(自動でやり直し中の失敗) / wait / run / done / idle。色だけに頼らずラベルも併用する。"""
-    if error:
-        # 自動でやり直す待ち・実行中の失敗は、御主人様の対応が要らないので赤にしない(琥珀)
-        return "retry" if status in _ACTIVE and not is_human_wait(status) else "err"
+    """Issue 行の見た目の種類: err(対応が必要な失敗) / wait / run / done / idle。色だけに頼らずラベルも併用する。"""
+    # 色は Status だけで決める。自動でやり直す待ち・実行中の失敗は、同じ Status と同じ色のまま(失敗は印で示す)
+    if error and not (status in _ACTIVE and not is_human_wait(status)):
+        return "err"
     if status is not None and is_human_wait(status):
         return "wait"
     if status in _ACTIVE:
