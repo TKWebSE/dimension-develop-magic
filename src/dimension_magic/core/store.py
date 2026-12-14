@@ -19,6 +19,7 @@ class TaskRecord:
     pr_url: str = ""
     blocked: bool = False         # Blocked にした(人が待ち状態へ戻したら、やり直し回数を数え直す)
     error: bool = False           # エラーで止まっているか(クリスタルの赤)
+    sent_back: bool = False       # テスト・レビューで不合格になり、実装へ差し戻された(直しが必要)
     auto_returns: int = 0         # 失敗で Blocked になったものを、自動で待ちへ戻した回数
     note: str = ""                # 画面に出す理由・留意点
 

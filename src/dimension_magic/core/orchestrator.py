@@ -348,6 +348,9 @@ class Orchestrator:
         """実装: 変更をコミット・push し、下書き PR を用意する。変更が無ければ不合格(再試行)。"""
         after = self.workspace.commit_and_push(workdir, f"Resolve #{task.number}: {task.title}")
         if after == before:
+            if rec.head == after and rec.pr_url and not rec.sent_back:
+                # 前に実装済みで PR もある(再起動・Status の戻りで実装へ戻っただけ)。直す点は無いので、次の工程へ進める
+                return Outcome.PASS, f"すでに実装済みです(コミット {after[:7]})。テストへ進みます"
             return Outcome.FAIL, "変更がありませんでした"
         rec.head = after
         rec.pr_url = rec.pr_url or self.workspace.ensure_pr(workdir, task)
@@ -378,6 +381,10 @@ class Orchestrator:
         rec.error = outcome in _ERRORS or (decision.status is Status.BLOCKED and outcome is not Outcome.NEEDS_HUMAN)
         rec.note = reason
         rec.blocked = decision.status is Status.BLOCKED
+        if stage is Stage.IMPLEMENT and outcome is Outcome.PASS:
+            rec.sent_back = False
+        elif stage is not Stage.IMPLEMENT and outcome is Outcome.FAIL:
+            rec.sent_back = True   # 直しが必要。実装で変更が無ければ、不合格のままにする
         # 同じ結果のコメントは重複させない(Status 更新の再試行でも 1 回だけ)
         key = f"{stage.value}-{rec.retries}-{outcome.value}-{rec.head[:7]}"
         try:
