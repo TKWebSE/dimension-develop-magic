@@ -19,6 +19,7 @@ class Controller(Protocol):
     def stop(self) -> None: ...
     def stop_running(self) -> bool: ...
     def check_now(self) -> None: ...
+    def reopen(self, key: str) -> bool: ...
 
 
 def demo_snapshot() -> Snapshot:
@@ -139,3 +140,16 @@ class Api:
         if self._controller and self._on:
             self._controller.check_now()   # マージ済みをすぐ確認して Done へ進める
         return {"ok": True}
+
+    def reopen(self, key: str) -> dict:
+        """Blocked の Issue を実装待ちへ戻す(画面のボタン)。結果は {ok, error}。"""
+        if not self._controller or not isinstance(key, str):
+            return {"ok": False, "error": "戻せません。"}
+        item = next((i for i in self._provider().items if i.key == key), None)
+        if item is None or item.status is not Status.BLOCKED:
+            return {"ok": False, "error": "Blocked の Issue ではありません。"}
+        try:
+            ok = self._controller.reopen(key)
+        except Exception:   # 詳細(認証情報を含みうる)は出さない
+            ok = False
+        return {"ok": True} if ok else {"ok": False, "error": "戻せませんでした。GitHub への接続を確認してください。"}

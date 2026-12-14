@@ -428,3 +428,17 @@ def test_higher_priority_is_picked_first_then_lower_number():
     o._run = lambda t, s: (picked.append(t.number), orig(t, s))[1]
     o.tick()
     assert picked == [3]            # High のうち番号が小さいほう
+
+
+def test_reopen_returns_blocked_to_ready_and_clears_failure():
+    """画面のボタンで Blocked を実装待ちへ戻す。やり直し回数と失敗の表示も消える。"""
+    o, tr, ws, ag, nt, st = make([task(status=Status.BLOCKED)], [])
+    o._load()
+    rec = st.get("o/r#1")
+    rec.retries, rec.blocked, rec.error, rec.note = 3, True, True, "失敗"
+    st.put(rec)
+    assert o.reopen("o/r#1") is True
+    assert tr.history[-1] == (1, Status.READY_IMPLEMENT)
+    rec = st.get("o/r#1")
+    assert (rec.retries, rec.blocked, rec.error, rec.note) == (0, False, False, "")
+    assert o.reopen("o/r#99") is False

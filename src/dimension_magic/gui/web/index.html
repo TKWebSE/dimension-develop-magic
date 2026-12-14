@@ -394,6 +394,18 @@ function render() {
       };
       links.append(mb);
     }
+    if (cur.status === "Blocked") {
+      const rb = el("button", "btn"); rb.type = "button"; rb.append(ic("check"), "Ready に戻す");
+      let armed = false;   // 1 回目は確認、2 回目で実行
+      rb.onclick = async () => {
+        if (!api()) return;
+        if (!armed) { armed = true; rb.replaceChildren(ic("check"), "実装待ちに戻しますか?もう一度押すと実行"); setTimeout(() => { if (armed && rb.isConnected) { armed = false; rb.replaceChildren(ic("check"), "Ready に戻す"); } }, 6000); return; }
+        rb.disabled = true; rb.replaceChildren("戻しています…");
+        const r = await api().reopen(cur.key);
+        if (r.ok) { await load(); } else { rb.disabled = false; armed = false; rb.replaceChildren(ic("check"), "Ready に戻す"); links.append(el("div", "note", r.error)); }
+      };
+      links.append(rb);
+    }
     if (links.children.length) d.append(links);
   }
   else d.append(el("h2", "", "Issue はありません"), el("div", "", "次の確認を待っています。"));
