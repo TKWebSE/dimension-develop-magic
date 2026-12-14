@@ -473,3 +473,27 @@ def test_auto_merge_failure_is_recorded_not_repeated():
     tr.fail_merge = True
     o.tick(); o.tick()
     assert len(tr.merged) == 1 and "自動マージできませんでした" in st.get("o/r#1").note
+
+
+def _blocked(auto, error=True, returns=0):
+    tr, ws, ag, nt, st = FakeTracker([task(status=Status.BLOCKED)]), FakeWorkspace(True), FakeAgent([]), FakeNotifier(), MemoryStore()
+    st.put(TaskRecord(key="o/r#1", blocked=True, error=error, retries=4, auto_returns=returns))
+    return Orchestrator(tr, ws, ag, nt, st, sleep=lambda s: None, auto_ready=auto), tr, st
+
+
+def test_auto_ready_returns_failed_blocked_with_limit():
+    o, tr, st = _blocked(True)
+    o.tick()
+    assert (1, Status.READY_IMPLEMENT) in tr.history and st.get("o/r#1").auto_returns == 1
+    o2, tr2, _ = _blocked(True, returns=2)          # 上限に達したら戻さない
+    o2.tick()
+    assert tr2.history == []
+
+
+def test_auto_ready_skips_human_cases_and_when_off():
+    o, tr, _ = _blocked(True, error=False)           # 停止・要件確認は人の判断
+    o.tick()
+    assert tr.history == []
+    o2, tr2, _ = _blocked(False)
+    o2.tick()
+    assert tr2.history == []

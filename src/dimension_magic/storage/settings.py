@@ -53,7 +53,8 @@ def validate(data: dict) -> dict:
         raise SettingsError("使う AI は、実装・テスト・レビューそれぞれ codex か claude を選んでください。")
     return {"owner": owner, "project_number": number, "interval_seconds": interval,
             "repos": sorted(set(repos)), "notify": bool(data.get("notify", True)),
-            "auto_merge": bool(data.get("auto_merge", True)), "agents": agents}
+            "auto_merge": bool(data.get("auto_merge", True)),
+            "auto_ready": bool(data.get("auto_ready", True)), "agents": agents}
 
 
 @dataclass
@@ -73,14 +74,14 @@ class SettingsStore:
         if repos == _OLD_DEFAULT_REPOS:
             repos = base.repos   # 以前の既定のまま(一度も変えていない)なら、新しい既定へ切り替える
         return replace(base, owner=v["owner"], project_number=v["project_number"], repos=repos,
-                       interval_seconds=float(v["interval_seconds"]), notify=v["notify"], auto_merge=v["auto_merge"],
+                       interval_seconds=float(v["interval_seconds"]), notify=v["notify"], auto_merge=v["auto_merge"], auto_ready=v["auto_ready"],
                        agents=v["agents"])
 
     def current(self) -> dict:
         """画面に出す現在の設定。"""
         c = self.load()
         return {"owner": c.owner, "project_number": c.project_number, "repos": list(c.repos),
-                "interval_seconds": int(c.interval_seconds), "notify": c.notify, "auto_merge": c.auto_merge,
+                "interval_seconds": int(c.interval_seconds), "notify": c.notify, "auto_merge": c.auto_merge, "auto_ready": c.auto_ready,
                 "agents": dict(c.agents)}
 
     def save(self, data: dict) -> dict:
