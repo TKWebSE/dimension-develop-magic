@@ -497,3 +497,15 @@ def test_auto_ready_skips_human_cases_and_when_off():
     o2, tr2, _ = _blocked(False)
     o2.tick()
     assert tr2.history == []
+
+
+def test_reimplement_without_changes_passes_when_already_done_but_fails_after_sent_back():
+    """実装済みで PR もあるのに実装へ戻っただけなら、変更なしでも次へ進む。差し戻しのときは不合格のまま。"""
+    def run(sent_back):
+        o, tr, ws, ag, nt, st = make([task()], [ok()], changes=False)
+        st.put(TaskRecord(key="o/r#1", head="same", pr_url="https://github.com/o/r/pull/1", sent_back=sent_back))
+        ws.h = "same"
+        o.tick()
+        return tr.history
+    assert Status.READY_TEST in [s for _, s in run(False)]
+    assert Status.READY_TEST not in [s for _, s in run(True)]
