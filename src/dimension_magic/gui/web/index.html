@@ -176,6 +176,13 @@ body[data-crystal=off] .halo{opacity:.08}body[data-crystal=off] .floor{opacity:.
 @keyframes turn{to{transform:rotate(-360deg)}}
 @keyframes floor{from{transform:translateY(150px) rotateX(74deg) rotate(0)}to{transform:translateY(150px) rotateX(74deg) rotate(360deg)}}
 .spin{display:inline-block;width:14px;height:14px;margin-right:8px;vertical-align:-2px;border:2px solid #D4AF6A55;border-top-color:var(--gold);border-radius:50%;animation:ring .8s linear infinite}
+/* 確認中・操作中(ぐるぐる)は、クリスタルを明るく速く脈打たせ、光の輪を広げる */
+body[data-loading] .halo{opacity:.95;animation:pulse 1s ease-in-out infinite}
+body[data-loading] .gemwrap{filter:drop-shadow(0 0 8px #FFF4D6) drop-shadow(0 0 60px var(--c))}
+body[data-loading] .gem{animation-duration:5s}
+.stage::after{content:"";position:absolute;left:50%;top:50%;width:260px;height:260px;margin:-130px 0 0 -130px;border-radius:50%;border:2px solid var(--c);opacity:0;pointer-events:none}
+body[data-loading] .stage::after{animation:wave 1.4s ease-out infinite}
+@keyframes wave{from{transform:scale(.5);opacity:.9}to{transform:scale(1.7);opacity:0}}
 @keyframes ring{to{transform:rotate(360deg)}}
 .btn:disabled{opacity:.8;cursor:progress}
 @media (prefers-reduced-motion:reduce){*{animation:none!important}}
@@ -187,7 +194,7 @@ body[data-crystal=off] .halo{opacity:.08}body[data-crystal=off] .floor{opacity:.
     <h1>DIMENSION DEVELOP MAGIC<small>✦ 異次元を作り出す魔術 ✦</small></h1>
     <span id="conn" class="demo"></span>
     <button id="toggle" class="btn big" type="button"><span class="ic" data-i="power"></span><span id="tt">監視 OFF</span></button>
-    <button id="now" class="btn" type="button" hidden><span class="ic" data-i="hourglass"></span>今すぐ確認</button>
+    <button id="now" class="btn" type="button" hidden><span class="ic" data-i="hourglass"></span><span class="spin" id="nowspin" hidden></span><span id="nowlab">今すぐ確認</span></button>
     <button id="stop" class="btn danger" type="button" hidden><span class="ic" data-i="stop"></span>実行を停止</button>
     <button id="gear" class="btn" type="button"><span class="ic" data-i="sliders"></span>設定</button>
     <div class="meta" id="meta"></div>
@@ -329,7 +336,7 @@ function track(i, withNames) {
   if (withNames) t.append(el("b", "", n === 4 ? "すべて完了" : `${STEPS[n]}の段階`));
   return t;
 }
-let state = null, selected = null, busy = {}, armed = {}, fails = {}, stateAt = Date.now();
+let checking = false, state = null, selected = null, busy = {}, armed = {}, fails = {}, stateAt = Date.now();
 const api = () => window.pywebview && window.pywebview.api;
 const mmss = s => `${Math.floor(s / 60)}分${String(s % 60).padStart(2, "0")}秒`;
 // 外部由来の文字列(Issue のタイトル等)は textContent だけで表示する(HTML として解釈しない)
@@ -353,6 +360,12 @@ function render() {
   document.body.dataset.crystal = state.crystal;
   document.getElementById("stop").hidden = !state.can_stop;
   document.getElementById("now").hidden = !state.on || state.demo;
+  // 確認中は、取れるまでぐるぐるを出して押せなくする
+  document.body.toggleAttribute("data-loading", checking || Object.keys(busy).length > 0);
+  document.getElementById("now").disabled = checking;
+  document.getElementById("nowspin").hidden = !checking;
+  document.querySelector("#now .ic").hidden = checking;
+  document.getElementById("nowlab").textContent = checking ? "確認中…" : "今すぐ確認";
   renderMeta();
   document.getElementById("tt").textContent = state.on ? "監視 ON" : "監視 OFF";
   document.getElementById("conn").textContent = state.demo ? "※ 見本データ(実際の監視はまだ動きません)" : "";
@@ -440,7 +453,17 @@ document.getElementById("toggle").onclick = async () => {
   state = api() ? await api().set_monitor(!state.on) : {...state, on: !state.on, crystal: state.on ? "off" : "wait"};
   render();
 };
-document.getElementById("now").onclick = async () => { if (api()) { state = await api().check_now(); stateAt = Date.now(); render(); } };
+document.getElementById("now").onclick = async () => {
+  if (!api() || checking) return;
+  const prev = state.checked_at; checking = true; render();
+  state = await api().check_now(); stateAt = Date.now();
+  // 確認が終わって「最終確認」の時刻が進むまで、ぐるぐるを出す(最長 90 秒)
+  for (let k = 0; k < 90 && state.checked_at <= prev; k++) {
+    await new Promise(r => setTimeout(r, 1000));
+    state = await api().get_state(); stateAt = Date.now(); render();
+  }
+  checking = false; render();
+};
 document.getElementById("stop").onclick = async () => {
   if (!api() || !confirm("実行中の AI を止めます。よろしいですか?(止めた Issue は Blocked になります)")) return;
   state = await api().stop_running(); render();
