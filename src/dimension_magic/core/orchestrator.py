@@ -16,6 +16,7 @@ from typing import Callable
 from .ports import Agent, AgentRun, Notifier, StartFailed, Store, Task, Tracker, Workspace
 from .prompts import build_prompt
 from .result import parse_result
+from .crystal import item_kind
 from .snapshot import Snapshot, ViewItem
 from .status import (RUNNING, Stage, Status, is_human_wait, stage_of_running, stage_of_waiting,
                      time_limit_seconds)
@@ -86,9 +87,13 @@ class Orchestrator:
             else:
                 who = ""
             items.append(ViewItem(t.number, t.title, t.status, who, int(seconds), rec.error, rec.note,
-                                  t.url, rec.pr_url))
+                                  t.url, rec.pr_url, t.repo, t.key, t.priority))
+        # 並び: 対応が必要(エラー・人間待ち)→実行中→AI の待ち→Done。同じ中では優先度の高い順、番号の小さい順
+        def order(i: ViewItem):
+            kind = item_kind(i.status, i.error)
+            return ({"err": 0, "wait": 0, "run": 1}.get(kind, 2), -i.priority, i.repo, i.number)
         done = sorted((i for i in items if i.status is Status.DONE), key=lambda i: -i.number)[:_DONE_SHOWN]
-        rest = sorted((i for i in items if i.status is not Status.DONE), key=lambda i: -i.number)
+        rest = sorted((i for i in items if i.status is not Status.DONE), key=order)
         return Snapshot(items=rest + done, log=list(self._log)[::-1], checked_at=self._checked_at,
                         interval=self.next_wait(), conn_error=self._conn_error, can_stop=bool(self._jobs))
 

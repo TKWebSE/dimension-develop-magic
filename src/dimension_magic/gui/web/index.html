@@ -107,7 +107,9 @@ dialog input[type=number]::-webkit-inner-spin-button{opacity:0}
 .btn.big{height:54px;padding:0 34px;font-size:15px;letter-spacing:.2em;
          background:linear-gradient(180deg,#1b1724,#0d0b12) padding-box,linear-gradient(180deg,var(--c),#00000000 140%) border-box;box-shadow:0 0 26px -8px var(--c)}
 .btn[hidden]{display:none}
-main{display:flex;flex-wrap:wrap;gap:20px;flex:1}
+main{display:flex;flex-wrap:wrap;gap:20px;flex:1;align-items:flex-start}
+/* 件数が多くても、クリスタルを画面内に保つ: 一覧は枠の中でスクロールし、クリスタルは上に固定する */
+#list{max-height:calc(100vh - 190px);min-height:120px;overflow-y:auto;overscroll-behavior:contain}
 .card{background:linear-gradient(180deg,#15121c,#0c0a11);border:1px solid #D4AF6A40;border-radius:8px;padding:22px;flex:1 1 0;min-width:300px;
       box-shadow:inset 0 1px 0 #D4AF6A26,0 18px 50px -28px #000}
 .row{display:grid;grid-template-columns:40px 1fr auto;gap:2px 12px;padding:12px 8px;border-bottom:1px solid #D4AF6A22;cursor:pointer}
@@ -152,7 +154,7 @@ h2.plain{margin:0 0 16px}
 .log{background:linear-gradient(180deg,#15121c,#0c0a11);border:1px solid #D4AF6A40;border-radius:6px;padding:16px 20px;color:var(--mute)}
 .log div{white-space:pre-wrap}
 /* 中央のクリスタルと魔法陣 */
-.stage{flex:0 0 360px;position:relative;min-height:440px;display:flex;align-items:center;justify-content:center}
+.stage{flex:0 0 360px;position:sticky;top:28px;align-self:flex-start;min-height:440px;display:flex;align-items:center;justify-content:center}
 .circle{position:absolute;fill:none;stroke:var(--gold);filter:drop-shadow(0 0 6px var(--c))}
 .circle text{fill:#E9D5A1;stroke:none;font:600 15px serif;letter-spacing:5px}
 .back{width:400px;height:400px;animation:turn 90s linear infinite;opacity:.35}
@@ -253,9 +255,9 @@ for (const k of ["t", "b"]) for (let a = 0; a < 360; a += 60) {
 }
 // ブラウザで直接開いたとき用の見本(本番は Python の get_state を使う)
 const DEMO = {on: true, demo: true, crystal: "wait", log: ["見本データです"], items: [
-  {number: 9, title: "監視のON/OFF", status: "Done", kind: "done", who: "", seconds: 1907, note: ""},
-  {number: 11, title: "通知の重複を防ぐ", status: "Ready to merge", kind: "wait", who: "御主人様", seconds: 1450, note: "差分を確認してマージを判断してください。"},
-  {number: 12, title: "設定画面を追加", status: "Implementation", kind: "run", who: "Codex", seconds: 754, note: ""}]};
+  {number: 9, key: "d9", repo: "demo/app", title: "監視のON/OFF", status: "Done", kind: "done", who: "", seconds: 1907, note: ""},
+  {number: 11, key: "d11", repo: "demo/app", title: "通知の重複を防ぐ", status: "Ready to merge", kind: "wait", who: "御主人様", seconds: 1450, note: "差分を確認してマージを判断してください。"},
+  {number: 12, key: "d12", repo: "demo/app", title: "設定画面を追加", status: "Implementation", kind: "run", who: "Codex", seconds: 754, note: ""}]};
 // 線画アイコン(24x24)。ここに書いた固定の図形だけを innerHTML に入れる(外部の文字は入れない)
 const ICONS = {
   power: '<path d="M12 3v9"/><path d="M6.3 6.3a8 8 0 1 0 11.4 0"/>',
@@ -342,23 +344,24 @@ function render() {
   renderMeta();
   document.getElementById("tt").textContent = state.on ? "監視 ON" : "監視 OFF";
   document.getElementById("conn").textContent = state.demo ? "※ 見本データ(実際の監視はまだ動きません)" : "";
-  const list = document.getElementById("list"); list.replaceChildren();
+  const list = document.getElementById("list"); const keepScroll = list.scrollTop; list.replaceChildren();   // 作り直しても、スクロール位置を保つ
   if (!state.items.length) list.append(el("p", "empty", "対象の Issue はありません"));
   for (const i of state.items) {
-    const r = el("div", `row k-${i.kind}` + (i.number === selected ? " sel" : ""));
-    const sub = el("span", "sub"); sub.append(track(i, false), i.who ? lab(i.who === "御主人様" ? "person" : "robot", i.who) : "");
+    const r = el("div", `row k-${i.kind}` + (i.key === selected ? " sel" : ""));
+    const sub = el("span", "sub"); sub.append(el("span", "", (i.repo || "").split("/").pop()), track(i, false), i.who ? lab(i.who === "御主人様" ? "person" : "robot", i.who) : "");
     sub.style.display = "flex"; sub.style.gap = "14px"; sub.style.alignItems = "center";
-    r.append(el("span", "no", "#" + i.number), el("span", "ttl", i.title), pill(i), sub, live(lab("clock", mmss(liveSec(i)), "tm"), i.number, ""));
-    r.onclick = () => { selected = i.number; render(); };
+    r.append(el("span", "no", "#" + i.number), el("span", "ttl", i.title), pill(i), sub, live(lab("clock", mmss(liveSec(i)), "tm"), i.key, ""));
+    r.onclick = () => { selected = i.key; render(); };
     list.append(r);
   }
-  const cur = state.items.find(i => i.number === selected) || state.items.find(i => i.kind === "wait") || state.items[0];
+  list.scrollTop = keepScroll;
+  const cur = state.items.find(i => i.key === selected) || state.items.find(i => i.kind === "wait") || state.items[0];
   const d = document.getElementById("detail"); d.replaceChildren();
   if (cur) {
     const top = el("div", "k-" + cur.kind); top.append(pill(cur));
     const st = el("div", "steps k-" + cur.kind), n = sv(cur.status)[2];
     STEPS.forEach((name, k) => { const done = k < n || n === 4, s = el("span", done ? "on" : k === n ? "now" : ""); if (done) s.append(ic("check")); s.append(name); st.append(s); });
-    const kv = el("div", "kv"); kv.append(live(lab("clock", `実行時間 ${mmss(liveSec(cur))}`), cur.number, "実行時間 "));
+    const kv = el("div", "kv"); kv.append(live(lab("clock", `実行時間 ${mmss(liveSec(cur))}`), cur.key, "実行時間 "));
     if (cur.who) kv.append(lab(cur.who === "御主人様" ? "person" : "robot", `担当 ${cur.who}`));
     const h = HEAD[cur.kind] || ["help", ""], head = el("div", "head k-" + cur.kind); head.append(lab(h[0], h[1]));
     // タイトルの帯を押すと Issue を開く(github.com の https だけ。Python 側でも確認する)
@@ -390,7 +393,7 @@ function render() {
 const live = (node, number, prefix) => { node.dataset.live = number; node.dataset.prefix = prefix; return node; };
 function renderTimes() {
   for (const n of document.querySelectorAll("[data-live]")) {
-    const i = state.items.find(x => x.number === Number(n.dataset.live));
+    const i = state.items.find(x => x.key === n.dataset.live);
     if (i) n.lastChild.textContent = n.dataset.prefix + mmss(liveSec(i));
   }
 }

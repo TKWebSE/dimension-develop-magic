@@ -60,7 +60,8 @@ class Api:
                 {"number": i.number, "title": i.title,
                  "status": i.status.value if i.status else "未設定",
                  "kind": item_kind(i.status, i.error), "who": i.who,
-                 "seconds": i.seconds, "note": i.note, "url": i.url, "pr_url": i.pr_url}
+                 "seconds": i.seconds, "note": i.note, "url": i.url, "pr_url": i.pr_url,
+                 "repo": i.repo, "key": i.key or str(i.number), "priority": i.priority}
                 for i in snap.items
             ],
             "log": snap.log,
