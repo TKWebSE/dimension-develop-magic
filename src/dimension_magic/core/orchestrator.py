@@ -123,6 +123,21 @@ class Orchestrator:
             job.kill()
         return bool(running)
 
+    def reopen(self, key: str) -> bool:
+        """Blocked の Issue を、実装待ちへ戻す(御主人様が画面のボタンを押したとき)。戻せたら True。
+
+        やり直し回数と失敗の表示は消す。Blocked 以外は戻さない。
+        """
+        task = next((t for t in self._tasks if t.key == key), None)
+        if task is None or task.status is not Status.BLOCKED:
+            return False
+        self._update_status(task, Status.READY_IMPLEMENT)
+        rec = self.store.get(task.key)
+        rec.retries, rec.blocked, rec.error, rec.note = 0, False, False, ""
+        self.store.put(rec)
+        self.log(f"#{task.number} を実装待ちへ戻しました")
+        return True
+
     def saturated(self) -> bool:
         """3 つの工程がすべて作業中か。そうなら、確認しても新しく始められないので、確認を省ける。"""
         return self._parallel and len(set(self._stage_of_busy.values())) >= len(Stage)

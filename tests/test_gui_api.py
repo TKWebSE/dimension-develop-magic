@@ -51,7 +51,7 @@ def test_error_item_turns_crystal_red():
 
 def test_private_provider_is_not_public():
     # pywebview は公開メソッド・属性を JS へ出す。内部の provider は出さない名前であること
-    assert [n for n in dir(Api) if not n.startswith("_")] == ["check_environment", "check_now", "get_settings", "get_state", "merge_pr", "open_link", "save_settings", "set_monitor", "stop_running"]
+    assert [n for n in dir(Api) if not n.startswith("_")] == ["check_environment", "check_now", "get_settings", "get_state", "merge_pr", "open_link", "reopen", "save_settings", "set_monitor", "stop_running"]
 
 
 def test_open_link_allows_only_github_https():
@@ -134,3 +134,20 @@ def test_merge_pr_failure_hides_details():
     r = api.merge_pr(url)
     assert r["ok"] is False and "secret" not in r["error"]
     assert Api().merge_pr(url)["ok"] is False   # merger なし
+
+
+def test_reopen_only_blocked_items():
+    """Ready に戻せるのは、画面にある Blocked の Issue だけ。"""
+    class C:
+        def __init__(self): self.keys = []
+        def start(self): pass
+        def stop(self): pass
+        def stop_running(self): return False
+        def check_now(self): pass
+        def reopen(self, key): self.keys.append(key); return True
+    c = C()
+    items = [ViewItem(1, "a", Status.BLOCKED, key="r#1"), ViewItem(2, "b", Status.TEST, key="r#2")]
+    api = Api(lambda: Snapshot(items), controller=c)
+    assert api.reopen("r#1") == {"ok": True} and c.keys == ["r#1"]
+    assert api.reopen("r#2")["ok"] is False and api.reopen("r#9")["ok"] is False
+    assert Api(lambda: Snapshot(items)).reopen("r#1")["ok"] is False

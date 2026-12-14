@@ -47,6 +47,13 @@ class Monitor:
         """実行中の AI を止める(監視の ON/OFF とは別の操作)。"""
         return self._o.stop_running()
 
+    def reopen(self, key: str) -> bool:
+        """Blocked の Issue を実装待ちへ戻し、すぐ確認する。"""
+        ok = self._o.reopen(key)
+        if ok:
+            self._wake.set()
+        return ok
+
     def _loop(self) -> None:
         try:
             self._o.recover()
