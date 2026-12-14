@@ -175,8 +175,8 @@ body[data-crystal=off] .halo{opacity:.08}body[data-crystal=off] .floor{opacity:.
 @keyframes pulse{50%{scale:.88}}
 @keyframes turn{to{transform:rotate(-360deg)}}
 @keyframes floor{from{transform:translateY(150px) rotateX(74deg) rotate(0)}to{transform:translateY(150px) rotateX(74deg) rotate(360deg)}}
-.spin{display:inline-block;width:14px;height:14px;margin-right:8px;vertical-align:-2px;border:2px solid #D4AF6A55;border-top-color:var(--gold);border-radius:50%;animation:spin .8s linear infinite}
-@keyframes spin{to{transform:rotate(360deg)}}
+.spin{display:inline-block;width:14px;height:14px;margin-right:8px;vertical-align:-2px;border:2px solid #D4AF6A55;border-top-color:var(--gold);border-radius:50%;animation:ring .8s linear infinite}
+@keyframes ring{to{transform:rotate(360deg)}}
 .btn:disabled{opacity:.8;cursor:progress}
 @media (prefers-reduced-motion:reduce){*{animation:none!important}}
 </style>
