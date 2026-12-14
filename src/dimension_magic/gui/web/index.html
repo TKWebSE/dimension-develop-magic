@@ -8,7 +8,7 @@
 /* 黒と金を基調にした画面。docs/ui/ の画面案を、単体で動く形にしたもの */
 :root{--gold:#D4AF6A;--ink:#EDE8DC;--mute:#9C9482;--bg:#08070B;--card:#100E15;--c:#6B6875}
 body[data-crystal=err]{--c:#B3001B}
-body[data-crystal=wait]{--c:#9333EA}
+body[data-crystal=wait]{--c:#E11D48}
 body[data-crystal=run]{--c:#2563EB}
 body[data-crystal=none]{--c:#10B981}
 body[data-crystal=off]{--c:#6B6875}
@@ -115,7 +115,7 @@ main{display:flex;flex-wrap:wrap;gap:20px;flex:1;align-items:flex-start}
 .row{display:grid;grid-template-columns:40px 1fr auto;gap:2px 12px;padding:12px 8px;border-bottom:1px solid #D4AF6A22;cursor:pointer}
 .row{transition:background .15s}.row:hover{background:#D4AF6A0D}.row.sel{background:linear-gradient(90deg,#D4AF6A1F,#D4AF6A05);box-shadow:inset 2px 0 0 var(--gold)}
 .row .no{color:var(--mute)}.row .sub{grid-column:2;font-size:12px;color:var(--mute)}
-.k-err{--c:#B3001B}.k-wait{--c:#9333EA}.k-run{--c:#2563EB}.k-done{--c:#10B981}
+.k-err{--c:#B3001B}.k-wait{--c:#E11D48}.k-run{--c:#2563EB}.k-done{--c:#10B981}
 .row>*{min-width:0}
 .row .sub{white-space:nowrap}
 .row .pill small{display:none}   /* 一覧は日本語だけ。英語の名前は右の詳細に出す */
@@ -125,7 +125,7 @@ main{display:flex;flex-wrap:wrap;gap:20px;flex:1;align-items:flex-start}
 .pill{display:inline-flex;align-items:center;gap:6px;padding:2px 12px;border-radius:999px;font-size:12px;font-weight:700;
       letter-spacing:.06em;border:1px solid currentColor;background:color-mix(in srgb,currentColor 14%,transparent);white-space:nowrap}
 .pill small{font-weight:400;opacity:.7;letter-spacing:.02em}
-.k-err .pill{color:#F0364F}.k-wait .pill{color:#C084FC}.k-run .pill{color:#60A5FA}.k-done .pill{color:#34D399}.k-idle .pill{color:var(--mute)}
+.k-err .pill{color:#F0364F}.k-wait .pill{color:#FB7185}.k-run .pill{color:#60A5FA}.k-done .pill{color:#34D399}.k-idle .pill{color:var(--mute)}
 .k-run .pill .ico{animation:blink 1.6s ease-in-out infinite}
 @keyframes blink{50%{opacity:.35}}
 /* 進み具合(実装→テスト→レビュー→マージ) */
