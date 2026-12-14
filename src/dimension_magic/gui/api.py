@@ -54,7 +54,7 @@ class Api:
     def get_state(self) -> dict:
         """画面に出す状態を、JSON にできる形で返す。"""
         snap = self._provider()
-        has_error = any(i.error for i in snap.items)
+        has_error = any(item_kind(i.status, i.error) == "err" for i in snap.items)   # 自動でやり直す失敗は赤にしない
         return {
             "on": self._on,
             "demo": snap.demo,

@@ -20,7 +20,9 @@ def test_crystal_priority(on, err, statuses, expected):
 
 
 def test_item_kind():
-    assert item_kind(Status.TEST, error=True) == "err"
+    assert item_kind(Status.TEST, error=True) == "retry"   # 自動でやり直す失敗は赤にしない
+    assert item_kind(Status.BLOCKED, error=True) == "err"
+    assert item_kind(Status.READY_MERGE, error=True) == "err"
     assert item_kind(Status.READY_MERGE) == "wait"
     assert item_kind(Status.READY_TEST) == "run"
     assert item_kind(Status.DONE) == "done"
