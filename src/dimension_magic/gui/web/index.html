@@ -395,14 +395,14 @@ function render() {
       links.append(b);
     }
     // 実行中の操作(マージ・Ready に戻す)。画面が 3 秒ごとに作り直されても、ぐるぐるを出し続ける
-    const act = (kind, label, run) => {
+    const act = (kind, label, run, confirm = true) => {
       const btn = el("button", "btn sm"); btn.type = "button";
       if (busy[cur.key] === kind) { btn.disabled = true; btn.append(el("span", "spin"), kind === "merge" ? "マージ中…" : "戻しています…"); }
       else {
         btn.append(ic("check"), label);
         btn.onclick = async () => {
           if (!api()) return;
-          if (armed[cur.key] !== kind) {   // 1 回目は確認、2 回目で実行(押し間違い防止)
+          if (confirm && armed[cur.key] !== kind) {   // 戻せない操作(マージ)だけ、1 回目は確認、2 回目で実行
             armed[cur.key] = kind; btn.replaceChildren(ic("check"), "もう一度押すと実行します");
             setTimeout(() => { if (armed[cur.key] === kind) { delete armed[cur.key]; if (btn.isConnected) btn.replaceChildren(ic("check"), label); } }, 6000);
             return;
@@ -417,8 +417,8 @@ function render() {
       links.append(btn);
       if (fails[cur.key] && busy[cur.key] !== kind) links.append(el("div", "note", fails[cur.key]));
     };
-    if (cur.status === "Ready to merge" && cur.pr_url) act("merge", "マージする", () => api().merge_pr(cur.pr_url));
-    if (cur.status === "Blocked") act("ready", "Ready に戻す", () => api().reopen(cur.key));
+    if (cur.status === "Ready to merge" && cur.pr_url) act("merge", "マージする", () => api().merge_pr(cur.pr_url), false);   // 1 回で実行
+    if (cur.status === "Blocked") act("ready", "Ready に戻す", () => api().reopen(cur.key), false);   // 戻せる操作なので 1 回で実行
     if (links.children.length) d.append(links);
   }
   else d.append(el("h2", "", "Issue はありません"), el("div", "", "次の確認を待っています。"));
