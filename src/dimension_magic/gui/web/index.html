@@ -215,7 +215,7 @@ body[data-crystal=off] .halo{opacity:.08}body[data-crystal=off] .floor{opacity:.
       <h3>GitHub</h3>
       <label for="s-owner">Project のオーナー</label><input id="s-owner" type="text" autocomplete="off">
       <label for="s-num">Project の番号</label><input id="s-num" type="number" min="1">
-      <label for="s-repos">許可するリポジトリ(1 行に 1 つ。例: オーナー/名前)</label><textarea id="s-repos" rows="3"></textarea>
+      <label for="s-repos">許可するリポジトリ(1 行に 1 つ。オーナー/名前、* で Project の全部、オーナー/* でそのオーナーの全部、先頭に ! で除外)</label><textarea id="s-repos" rows="3"></textarea>
       <label for="s-int">確認の間隔(秒。10〜3600)</label><input id="s-int" type="number" min="10" max="3600">
     </section>
     <section class="sec">

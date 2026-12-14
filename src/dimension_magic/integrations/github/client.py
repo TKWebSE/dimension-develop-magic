@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from typing import Callable
 
 from dimension_magic.core.redact import redact
+from dimension_magic.core.repos import repo_allowed
 from dimension_magic.core.status import Status
 
 # コマンドを受け取り、標準出力を返す関数。失敗時は GitHubError を投げる。
@@ -80,7 +81,7 @@ class GitHubClient:
                  allowed_repos: set[str] | None = None, run: Runner = default_run):
         self.owner = owner
         self.number = project_number
-        self.allowed_repos = allowed_repos   # None なら全リポジトリ。許可リポジトリの指定方法は #11 で決める
+        self.allowed_repos = allowed_repos   # None なら全リポジトリ。指定は core/repos.py の書き方(オーナー/名前、オーナー/*、!除外)
         self._run = run
         self._ids: tuple[str, str, dict[str, str]] | None = None  # (project id, field id, 名前→選択肢 id)
 
@@ -144,7 +145,7 @@ class GitHubClient:
             if c.get("type") != "Issue" or str(c.get("state", "")).upper() == "CLOSED":
                 continue
             repo = c.get("repository", "")
-            if self.allowed_repos is not None and repo not in self.allowed_repos:
+            if self.allowed_repos is not None and not repo_allowed(repo, self.allowed_repos):
                 continue
             items.append(Item(
                 item_id=it["id"], number=c["number"], repo=repo, title=c.get("title", ""),
