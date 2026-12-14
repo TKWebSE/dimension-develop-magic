@@ -80,3 +80,12 @@ def test_agent_choices_validated_and_saved(tmp_path: Path):
         with pytest.raises(SettingsError):
             validate({**GOOD, "agents": bad})
     assert set(STAGES) == {"implement", "test", "review"}
+
+
+def test_default_repos_is_all_and_old_default_is_migrated(tmp_path: Path):
+    s = SettingsStore(tmp_path / "s.json")
+    assert s.load().repos == ("*",)                                   # 既定は Project の全部
+    s.save({**GOOD, "repos": ["TKWebSE/dimension-develop-magic"]})    # 以前の既定のまま保存されていた設定
+    assert s.load().repos == ("*",)
+    s.save({**GOOD, "repos": ["a/b"]})                                # 自分で選んだものは変えない
+    assert s.load().repos == ("a/b",)

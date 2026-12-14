@@ -11,6 +11,8 @@ from pathlib import Path
 from .config import Config
 
 _REPO = re.compile(r"^!?(\*|[A-Za-z0-9_.-]+/([A-Za-z0-9_.-]+|\*))$")   # オーナー/名前、オーナー/*、先頭の ! は除外
+# 以前の既定値。保存された設定がこれと同じなら、利用者が選んだものではないので新しい既定へ移す
+_OLD_DEFAULT_REPOS = ("TKWebSE/dimension-develop-magic",)
 _OWNER = re.compile(r"^[A-Za-z0-9-]+$")
 MIN_INTERVAL, MAX_INTERVAL = 10, 3600
 # 選べる AI と工程(integrations/registry.py の FACTORIES と同じ。テストで一致を確認する)
@@ -66,7 +68,10 @@ class SettingsStore:
             v = validate(json.loads(self.path.read_text(encoding="utf-8")))
         except (OSError, ValueError):
             return base
-        return replace(base, owner=v["owner"], project_number=v["project_number"], repos=tuple(v["repos"]),
+        repos = tuple(v["repos"])
+        if repos == _OLD_DEFAULT_REPOS:
+            repos = base.repos   # 以前の既定のまま(一度も変えていない)なら、新しい既定へ切り替える
+        return replace(base, owner=v["owner"], project_number=v["project_number"], repos=repos,
                        interval_seconds=float(v["interval_seconds"]), notify=v["notify"],
                        agents=v["agents"])
 

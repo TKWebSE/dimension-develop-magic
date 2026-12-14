@@ -14,7 +14,7 @@ def data_dir() -> Path:
 class Config:
     owner: str = "TKWebSE"
     project_number: int = 1
-    repos: tuple[str, ...] = ("TKWebSE/dimension-develop-magic",)
+    repos: tuple[str, ...] = ("*",)   # 既定は「Project に入っているものすべて」。毎回リポジトリを設定しなくてよい
     interval_seconds: float = 120.0
     notify: bool = True           # Windows 通知。OFF でも画面の人間待ち一覧には残る
     base_dir: Path = field(default_factory=data_dir)
