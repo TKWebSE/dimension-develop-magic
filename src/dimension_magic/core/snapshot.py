@@ -17,6 +17,9 @@ class ViewItem:
     note: str = ""
     url: str = ""       # Issue の URL
     pr_url: str = ""    # PR の URL(まだ無ければ空)
+    repo: str = ""      # リポジトリ名(owner/name)。番号は別リポジトリと重なる
+    key: str = ""       # 画面での目印(repo#番号)。空なら番号だけで区別
+    priority: int = 1   # 優先度(2=High / 1=Medium / 0=Low)
 
 
 @dataclass(frozen=True)
