@@ -10,7 +10,7 @@ from pathlib import Path
 
 from .config import Config
 
-_REPO = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
+_REPO = re.compile(r"^!?(\*|[A-Za-z0-9_.-]+/([A-Za-z0-9_.-]+|\*))$")   # オーナー/名前、オーナー/*、先頭の ! は除外
 _OWNER = re.compile(r"^[A-Za-z0-9-]+$")
 MIN_INTERVAL, MAX_INTERVAL = 10, 3600
 # 選べる AI と工程(integrations/registry.py の FACTORIES と同じ。テストで一致を確認する)
@@ -41,11 +41,11 @@ def validate(data: dict) -> dict:
         raise SettingsError("Project の番号は 1 以上にしてください。")
     if not MIN_INTERVAL <= interval <= MAX_INTERVAL:
         raise SettingsError(f"確認の間隔は {MIN_INTERVAL}〜{MAX_INTERVAL} 秒にしてください。")
-    if not repos:
-        raise SettingsError("許可するリポジトリを 1 つ以上入れてください。")
     bad = [r for r in repos if not _REPO.match(r)]
     if bad:
-        raise SettingsError(f"リポジトリは「オーナー/名前」の形で入れてください: {bad[0]}")
+        raise SettingsError(f"リポジトリは「オーナー/名前」(全部なら「*」か「オーナー/*」、除外は先頭に !)の形で入れてください: {bad[0]}")
+    if not any(not r.startswith("!") for r in repos):
+        raise SettingsError("許可するリポジトリを 1 つ以上入れてください(除外だけでは何も許可されません)。")
     agents = {**DEFAULT_AGENTS, **(data.get("agents") or {})}
     if set(agents) != set(STAGES) or any(a not in AI_CHOICES for a in agents.values()):
         raise SettingsError("使う AI は、実装・テスト・レビューそれぞれ codex か claude を選んでください。")
